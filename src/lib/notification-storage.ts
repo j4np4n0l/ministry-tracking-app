@@ -1,13 +1,57 @@
 import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
 
 export type AppNotification = { id: string; title: string; message: string; href: string; created_at: string; read_at: string | null };
 type Store = { items: AppNotification[]; expired: Record<string, number> };
 const DAY = 86400000;
-const root = path.resolve(process.env.APP_NOTIFICATION_STORAGE_DIR || ".app-data/notifications");
+const root = path.resolve(/* turbopackIgnore: true */ process.env.APP_NOTIFICATION_STORAGE_DIR || ".app-data/notifications");
 let queue: Promise<unknown> = Promise.resolve();
 let lastSweep = 0;
+export const usesNotificationBlob = () => process.env.APP_NOTIFICATION_STORAGE === "vercel-blob" || process.env.VERCEL === "1";
+
+function requireBlobConfiguration() {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Error("Private notification Blob storage is not configured.");
+}
+
+async function updateBlob(id: string, change: (store: Store) => void) {
+  requireBlobConfiguration();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Invalid user.");
+  const pathname = `notifications/${id}.json`;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const current = await get(pathname, { access: "private", useCache: false });
+    if (current && (current.statusCode !== 200 || !current.blob.etag)) throw new Error("Could not read notification storage safely.");
+    const store: Store = current ? await new Response(current.stream).json() as Store : { items: [], expired: {} };
+    const before = JSON.stringify(store);
+    change(store);
+    const after = JSON.stringify(store);
+    if (before === after) return store.items;
+    try {
+      await put(pathname, after, { access: "private", contentType: "application/json", addRandomSuffix: false,
+        ...(current ? { allowOverwrite: true, ifMatch: current.blob.etag } : {}) });
+      return store.items;
+    } catch (error) {
+      // A concurrent creator can also win the initial non-overwriting put.
+      if (error instanceof BlobPreconditionFailedError || (!current && attempt < 5)) continue;
+      throw error;
+    }
+  }
+  throw new Error("Notification storage is busy. Please retry.");
+}
+
+async function sweepBlob() {
+  requireBlobConfiguration();
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix: "notifications/", limit: 100, cursor });
+    for (const blob of page.blobs) {
+      const match = /^notifications\/([0-9a-f-]{36})\.json$/i.exec(blob.pathname);
+      if (match) await updateBlob(match[1], store => clean(store, Date.now()));
+    }
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+}
 
 // One writer per application instance. Use a persistent volume for this directory.
 function exclusive<T>(work: () => Promise<T>): Promise<T> {
@@ -41,7 +85,7 @@ async function save(id: string, store: Store) {
 }
 async function sweep(now: number, except?: string) {
   try {
-    for (const name of await readdir(root)) {
+    for (const name of await readdir(/* turbopackIgnore: true */ root)) {
       if (!/^[0-9a-f-]{36}\.json$/i.test(name)) continue;
       const id = name.slice(0, -5);
       if (id === except) continue;
@@ -53,23 +97,28 @@ async function sweep(now: number, except?: string) {
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   lastSweep = now;
 }
-export function cleanNotificationStorage() { return exclusive(() => sweep(Date.now())); }
+export function cleanNotificationStorage() { return usesNotificationBlob() ? sweepBlob() : exclusive(() => sweep(Date.now())); }
 export function updateNotificationStore(userId: string, incoming: AppNotification[], read?: string | "all") {
+  if (usesNotificationBlob()) return updateBlob(userId, store => applyIncoming(store, incoming, read));
   return exclusive(async () => {
     const now = Date.now();
     // Clean inactive users' files as well whenever the app handles notifications.
     if (now - lastSweep >= 60 * 60 * 1000) await sweep(now, userId);
     const store = await readStore(userId);
-    clean(store, now);
-    const known = new Set(store.items.map((item) => item.id));
-    for (const item of incoming) if (!known.has(item.id) && !store.expired[item.id]) {
-      store.items.push(item); known.add(item.id);
-    }
-    if (read) for (const item of store.items) if (!item.read_at && (read === "all" || item.id === read)) item.read_at = new Date(now).toISOString();
-    store.items.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    applyIncoming(store, incoming, read, now);
     await save(userId, store);
     return store.items;
   });
+}
+
+function applyIncoming(store: Store, incoming: AppNotification[], read?: string, now = Date.now()) {
+  clean(store, now);
+  const known = new Set(store.items.map(item => item.id));
+  for (const item of incoming) if (!known.has(item.id) && !store.expired[item.id]) {
+    store.items.push(item); known.add(item.id);
+  }
+  if (read) for (const item of store.items) if (!item.read_at && (read === "all" || item.id === read)) item.read_at = new Date(now).toISOString();
+  store.items.sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export async function collectNotifications(client: SupabaseClient, userId: string, role: string): Promise<AppNotification[]> {

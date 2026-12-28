@@ -10,11 +10,13 @@
     "release:official": "node scripts/create-official-release.mjs",
     "setup": "node scripts/setup-installation.mjs init",
     "setup:check": "node scripts/setup-installation.mjs check",
-    "setup:sql": "node scripts/setup-installation.mjs sql"
+    "setup:sql": "node scripts/setup-installation.mjs sql",
+    "notifications:transfer": "node --env-file=.env.local scripts/upload-notification-storage.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "@vercel/blob": "^2.3.0",
     "@xmldom/xmldom": "^0.9.12",
     "dexie": "^4.4.7",
     "fflate": "^0.8.4",

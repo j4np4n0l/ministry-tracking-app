@@ -57,4 +57,8 @@ insert into public.cities (name) values ('Your city') on conflict (name) do noth
 
 Run `npm run build` and configure your hosting service with the same environment variables. Use a private persistent directory for notifications, as described in the README. Back up the encryption key securely. Test sign-in, permissions, uploads and imports before inviting users.
 
+For Vercel, create and connect a **private** Blob store under the project's Storage tab. Confirm `BLOB_READ_WRITE_TOKEN` is available to the Production environment. Set a unique server-only `CRON_SECRET` for the daily notification cleanup job. The app automatically uses private Blob storage on Vercel. Redeploy after changing environment settings and check the cron logs. Do not use a public Blob store for notifications.
+
+To preserve local notification read states, add the private store token to your local `.env.local` and run `npm run notifications:transfer`. This copies local notification files to the configured store and leaves the originals intact.
+
 For an existing installation, apply only outstanding migrations in filename order. Never run the fresh-install SQL there.
