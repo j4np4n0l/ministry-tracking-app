@@ -1,12 +1,10 @@
 import { redirect } from "next/navigation";
-import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import { isInstallationOwner } from "@/lib/installation-owner";
+import { getCurrentUser } from "@/lib/supabase/server";
 import PasswordForm from "./password-form";
+import { PASSWORD_MINIMUM } from "./password-policy";
 
 export default async function UpdatePasswordPage() {
   const { data: { user } } = await getCurrentUser();
   if (!user) redirect("/login");
-  const client = await createClient();
-  const owner = await isInstallationOwner(client, user.id).catch(() => false);
-  return <PasswordForm minimum={owner ? 8 : 12} />;
+  return <PasswordForm minimum={PASSWORD_MINIMUM} />;
 }
