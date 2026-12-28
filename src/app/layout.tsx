@@ -21,10 +21,10 @@ const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfa
 const dancingScript = Dancing_Script({ subsets: ["latin"], variable: "--font-dancing-script", preload: false });
 
 export const metadata: Metadata = {
-  title: "JW Ministry Tracker",
-  description: "JW Ministry Tracker for congregation field ministry coordination",
+  title: "JW Field Ministry",
+  description: "JW Field Ministry for congregation field ministry coordination",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "JW Ministry", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "JW Field Ministry", statusBarStyle: "default" },
   icons: { icon: "/api/congregation-icon", apple: "/mobile/icon-180.png" },
 };
 

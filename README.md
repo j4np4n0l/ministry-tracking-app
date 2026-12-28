@@ -1,6 +1,6 @@
-# JW Ministry Tracker
+# JW Field Ministry
 
-JW Ministry Tracker is a self-hosted workspace for organizing the field ministry of Jehovah’s Witnesses. It helps congregations coordinate return visits, Bible studies, publishers, groups and preaching territories.
+JW Field Ministry is a self-hosted workspace for organizing the field ministry of Jehovah’s Witnesses. It helps congregations coordinate return visits, Bible studies, publishers, groups and preaching territories.
 
 This is an independently developed tool. Each congregation manages its own installation, access and data.
 

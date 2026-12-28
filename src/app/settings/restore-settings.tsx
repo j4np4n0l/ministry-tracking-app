@@ -20,7 +20,7 @@ async function api(body: object) {
 async function decrypt(file: File, passphrase: string) {
   if (file.size > MAX + 5 * 1024 * 1024) throw new Error("Backup exceeds the browser size limit.");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes.length < 52 || strFromU8(bytes.slice(0, 8)) !== "MTRBK001") throw new Error("Invalid JW Ministry Tracker backup.");
+  if (bytes.length < 52 || strFromU8(bytes.slice(0, 8)) !== "MTRBK001") throw new Error("Invalid JW Field Ministry backup.");
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: bytes.slice(8, 24), iterations: 310000, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
   let zip: ArrayBuffer;

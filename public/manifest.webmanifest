@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "JW Ministry Tracker",
-  "short_name": "JW Ministry",
+  "name": "JW Field Ministry",
+  "short_name": "JW Field Ministry",
   "description": "Congregation field ministry coordination",
   "start_url": "/",
   "scope": "/",

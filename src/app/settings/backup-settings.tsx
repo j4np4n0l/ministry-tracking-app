@@ -102,7 +102,7 @@ export default function BackupSettings({ ref }: { ref?: Ref<BackupHandle> }) {
       }
       const date = new Date().toISOString();
       add("manifest.json", strToU8(JSON.stringify({ format: 1, createdAt: date, sections: sections.map(section => section.id), tables: counts, buckets }, null, 2)));
-      add("RECOVERY.txt", strToU8("JW Ministry Tracker application backup\n\nDecrypt the .mtrbackup file with backup-decrypt.mjs and your passphrase. The resulting ZIP contains database JSON and storage objects. This is an application export, not a full Supabase database dump. Auth passwords and sessions are excluded. Restore accounts and IDs carefully using Supabase administration; restore rows in dependency order and upload photos to their original bucket paths. Keep the original PIN encryption key separately. Test recovery in a staging project.\n"));
+      add("RECOVERY.txt", strToU8("JW Field Ministry application backup\n\nDecrypt the .mtrbackup file with backup-decrypt.mjs and your passphrase. The resulting ZIP contains database JSON and storage objects. This is an application export, not a full Supabase database dump. Auth passwords and sessions are excluded. Restore accounts and IDs carefully using Supabase administration; restore rows in dependency order and upload photos to their original bucket paths. Keep the original PIN encryption key separately. Test recovery in a staging project.\n"));
       setProgress("Encrypting backup…");
       await new Promise(resolve => setTimeout(resolve, 30));
       const zip = zipSync(files, { level: 1 });

@@ -115,7 +115,7 @@ export default function LoginForm({ initialMode, congregationName }: { initialMo
     <main className="flex min-h-dvh items-center justify-center bg-gray-100 px-4 py-6">
       <div className="w-full min-w-0 max-w-md rounded-2xl bg-white p-5 shadow-sm sm:p-8">
         <h1 className="text-2xl font-bold text-gray-900">
-          JW Ministry Tracker
+          JW Field Ministry
         </h1>
 
         {congregationName && <p className="mt-1 break-words text-base font-semibold text-blue-700">{congregationName}</p>}

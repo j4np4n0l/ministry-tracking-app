@@ -1,4 +1,4 @@
-# Install JW Ministry Tracker for Your Congregation
+# Install JW Field Ministry for Your Congregation
 
 Each congregation needs its own Supabase project and hosting account. These steps start with an empty database. Never use the fresh-install SQL on an existing installation.
 
