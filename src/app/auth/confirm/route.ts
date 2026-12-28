@@ -8,12 +8,12 @@ export async function GET(request: Request) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
 
-  if (tokenHash && type === "invite") {
+  if (tokenHash && (type === "invite" || type === "recovery")) {
     const supabase = await createClient();
 
     const { error } = await supabase.auth.verifyOtp({
       token_hash: tokenHash,
-      type: "invite",
+      type,
     });
 
     if (!error) {
