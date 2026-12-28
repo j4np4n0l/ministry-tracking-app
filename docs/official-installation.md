@@ -31,7 +31,7 @@ Open `supabase/fresh-install.generated.sql`, copy its contents into the Supabase
 
 ## 3. Set up the first elder
 
-In Supabase Authentication, create a user with an email and password. Copy the user ID. Create the matching active `public.profiles` row with the same ID, separate first and last names, and role `admin`. Then run the following SQL with that ID in place of the placeholder.
+In Supabase Authentication, create a user with an email and a password of at least 8 characters. If a longer minimum is enforced, review the Supabase Auth password policy. Copy the user ID. Create the matching active `public.profiles` row with the same ID, separate first and last names, and role `admin`. Then run the following SQL with that ID in place of the placeholder.
 
 ```sql
 insert into public.installation_owner (singleton, user_id)
