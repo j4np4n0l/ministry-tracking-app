@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { fetchVisitPage } from "./visit-page-action";
+import { VISITS_PER_PAGE } from "@/lib/visit-pagination";
 
 export function useVisitPages<T extends { id: string }>(total: number, setVisits: Dispatch<SetStateAction<T[]>>) {
   const [loadingPages, setLoadingPages] = useState(false);
@@ -10,7 +11,7 @@ export function useVisitPages<T extends { id: string }>(total: number, setVisits
   const loadingRequest = useRef<Promise<void> | null>(null);
 
   const ensurePages = useCallback(async (target: number) => {
-    while (nextPage.current * 100 < total && nextPage.current < target) {
+    while (nextPage.current * VISITS_PER_PAGE < total && nextPage.current < target) {
       if (loadingRequest.current) {
         try { await loadingRequest.current; } catch { return false; }
         continue;
@@ -24,7 +25,7 @@ export function useVisitPages<T extends { id: string }>(total: number, setVisits
           const ids = new Set(current.map((visit) => visit.id));
           return [...current, ...rows.filter((visit) => !ids.has(visit.id))] as T[];
         });
-        if (rows.length < 100) nextPage.current = Math.ceil(total / 100);
+        if (rows.length < VISITS_PER_PAGE) nextPage.current = Math.ceil(total / VISITS_PER_PAGE);
       })();
       loadingRequest.current = request;
       try {

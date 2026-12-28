@@ -1,4 +1,5 @@
 import { createClient } from "./server";
+import { VISITS_PER_PAGE } from "@/lib/visit-pagination";
 
 function normalizeRelation<T>(relation: T | T[] | null): T | null {
   return Array.isArray(relation) ? relation[0] ?? null : relation;
@@ -14,7 +15,7 @@ export async function loadVisitPage(page: number, publishers: { id: string; full
     .order("date_visited", { ascending: false })
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .range(page * 100, page * 100 + 99);
+    .range(page * VISITS_PER_PAGE, (page + 1) * VISITS_PER_PAGE - 1);
   if (error) throw new Error("Unable to load visits.");
   return (data ?? []).map((visit) => ({
     ...visit,

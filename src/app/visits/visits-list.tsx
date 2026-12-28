@@ -9,6 +9,7 @@ import CalendarDateInput from "@/components/calendar-date-input";
 import PublisherPicker from "@/components/publisher-picker";
 import { Pagination } from "@/components/pagination";
 import { useVisitPages } from "./use-visit-pages";
+import { VISITS_PER_PAGE } from "@/lib/visit-pagination";
 import VisitRecordDialog, { type VisitDetails, type VisitEdit } from "@/components/visit-record-dialog";
 import {
   Search,
@@ -221,7 +222,7 @@ export default function VisitsList({
   }, [visits, search, dateFilter, publishers]);
   const filtering = Boolean(search.trim()) || dateFilter !== "all";
   const total = filtering ? filteredVisits.length : stats.total;
-  const pages = Math.max(1, Math.ceil(total / 100));
+  const pages = Math.max(1, Math.ceil(total / VISITS_PER_PAGE));
   const currentPage = Math.min(page, pages);
   const changePage = useCallback((next: number) => {
     const target = Math.max(1, Math.min(pages, next));
@@ -229,8 +230,8 @@ export default function VisitsList({
     else void ensurePages(target).then((loaded) => { if (loaded) setPage(target); });
   }, [pages, filtering, ensurePages]);
   const pagination = {
-    page: currentPage, pages, size: 100, total,
-    items: filteredVisits.slice((currentPage - 1) * 100, currentPage * 100),
+    page: currentPage, pages, size: VISITS_PER_PAGE, total,
+    items: filteredVisits.slice((currentPage - 1) * VISITS_PER_PAGE, currentPage * VISITS_PER_PAGE),
     setPage: changePage,
   };
   const totalVisits = stats.total;

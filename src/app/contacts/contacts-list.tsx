@@ -128,7 +128,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
   }, [newestFirstContacts, search, selectedCity, studyFilter, followUpFilter]);
 
   const followUpCount = contacts.filter((contact) => getFollowUpStatus(contact).isOverdue).length;
-  const pagination = usePagination(filteredContacts, 100, JSON.stringify([search, selectedCity, studyFilter, followUpFilter]));
+  const pagination = usePagination(filteredContacts, 50, JSON.stringify([search, selectedCity, studyFilter, followUpFilter]));
 
   return (
     <div className="space-y-6">
