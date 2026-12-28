@@ -15,7 +15,7 @@ async function getPinAuthEmail(loginName: string) {
   return `publisher.${slug.slice(0, 30) || "user"}.${suffix}@publisher.invalid`;
 }
 
-export default function LoginForm({ initialMode }: { initialMode: "pin" | "existing" }) {
+export default function LoginForm({ initialMode, congregationName }: { initialMode: "pin" | "existing"; congregationName: string | null }) {
   const router = useRouter();
   const supabase = createClient();
 
@@ -117,6 +117,8 @@ export default function LoginForm({ initialMode }: { initialMode: "pin" | "exist
         <h1 className="text-2xl font-bold text-gray-900">
           JW Ministry Tracker
         </h1>
+
+        {congregationName && <p className="mt-1 break-words text-base font-semibold text-blue-700">{congregationName}</p>}
 
         <p className="mt-2 text-sm text-gray-500">
           Sign in to access your congregation workspace.
