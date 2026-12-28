@@ -1,7 +1,8 @@
 "use client";
 
 import { DeviceLocationLayer, useDeviceLocation } from "@/components/maps/device-location";
-import { SharedLocationMarkers, useLiveLocationSharing } from "@/components/maps/live-location-sharing";
+import { SharedLocationMarkers, useSharedLocations } from "@/components/maps/live-location-sharing";
+import { useLocationSharing } from "@/components/location-sharing-provider";
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
 import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, Tooltip, useMap } from "react-leaflet";
@@ -56,7 +57,8 @@ const legend = [
 
 export default function PeopleMapInner({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
   const device = useDeviceLocation();
-  const live = useLiveLocationSharing(device);
+  const live = useLocationSharing();
+  const shared = useSharedLocations();
   const mappedPeople = useMemo(() => people.filter(
     (person) => person.latitude !== null && person.longitude !== null
   ), [people]);
@@ -79,17 +81,17 @@ export default function PeopleMapInner({ people, territories }: { people: MapPer
       </div>
       <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="font-semibold">Live location sharing</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Share your location with all active users while this map is open. Sharing stops when you leave or hide the page.</p></div>
+          <div><h3 className="font-semibold">Live location sharing</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Share with active users as you navigate the app. Sharing stops when you hide or close it.</p></div>
           <button type="button" onClick={live.sharing ? live.stop : live.start} className={live.sharing ? "rounded-xl border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-800 dark:text-red-400" : "rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white"}>{live.sharing ? "Stop sharing" : "Share my location"}</button>
         </div>
-        <p className="mt-2 text-xs text-slate-500">{live.sharing ? (device.point ? "Sharing your location" : "Waiting for GPS permission and location…") : "Location is not shared"} · {live.locations.length} sharing</p>
-        {(live.error || device.error) && <p role="alert" className="mt-2 text-xs text-red-600">{live.error || device.error}</p>}
+        <p className="mt-2 text-xs text-slate-500">{live.sharing ? "Location sharing enabled" : "Location is not shared"} · {shared.locations.length} sharing</p>
+        {(live.error || shared.error || device.error) && <p role="alert" className="mt-2 text-xs text-red-600">{live.error || shared.error || device.error}</p>}
       </section>
       <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
         <MapContainer center={center} zoom={mappedPeople.length || territories.length ? 13 : 6} scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
           <FitPeople people={mappedPeople} territories={territories} />
           <DeviceLocationLayer device={device} />
-          <SharedLocationMarkers locations={live.locations} ownId={device.profile?.id} />
+          <SharedLocationMarkers locations={shared.locations} ownId={device.profile?.id} />
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

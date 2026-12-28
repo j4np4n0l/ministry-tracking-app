@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Lato, Playfair_Display, Dancing_Script } from "next/font/google";
 import { getCurrentUser, getViewerPreferences } from "@/lib/supabase/server";
 import { isFontChoice } from "@/lib/font-options";
+import { LocationSharingProvider } from "@/components/location-sharing-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -88,7 +89,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="antialiased">
-        {children}
+        <LocationSharingProvider>{children}</LocationSharingProvider>
       </body>
     </html>
   );

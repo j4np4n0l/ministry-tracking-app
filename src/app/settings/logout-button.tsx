@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useLocationSharing } from "@/components/location-sharing-provider";
 
 export default function LogoutButton() {
+  const locationSharing = useLocationSharing();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -14,6 +16,7 @@ export default function LogoutButton() {
     setLoading(true);
     setError("");
 
+    await locationSharing.stop();
     const { error: signOutError } = await createClient().auth.signOut();
     if (signOutError) {
       setError("Could not sign out. Please try again.");
