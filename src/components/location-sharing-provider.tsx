@@ -40,14 +40,21 @@ export function LocationSharingProvider({ children }: { children: ReactNode }) {
     setError("");
     setSharing(true);
     let latest: GeolocationCoordinates | null = null;
+    let claimed = false;
     const publish = () => {
       const point = latest;
       if (!point || session.current !== id) return;
       pending.current = pending.current.then(async () => {
         if (session.current !== id) return;
-        const { error: failure } = await client.rpc("share_live_location", {
+        const coordinates = {
           p_session: id, p_lat: point.latitude, p_lng: point.longitude,
-        });
+        };
+        let { error: failure } = await client.rpc(claimed ? "share_live_location" : "claim_live_location", coordinates);
+        // Older installations can continue sharing once their previous session expires.
+        if (!claimed && failure?.code === "PGRST202") {
+          ({ error: failure } = await client.rpc("share_live_location", coordinates));
+        }
+        if (!failure) claimed = true;
         if (failure && session.current === id) {
           setError(failure.message.includes("another tab") ? failure.message : "Could not share your location.");
           void stop();
