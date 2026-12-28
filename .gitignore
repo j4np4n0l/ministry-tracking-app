@@ -21,6 +21,8 @@
 # Miscellaneous
 .DS_Store
 *.pem
+*.keystore
+*.jks
 
 # Debug logs
 npm-debug.log*

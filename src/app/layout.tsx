@@ -4,6 +4,7 @@ import { Geist, Geist_Mono, Lato, Playfair_Display, Dancing_Script } from "next/
 import { getCurrentUser, getViewerPreferences } from "@/lib/supabase/server";
 import { isFontChoice } from "@/lib/font-options";
 import { LocationSharingProvider } from "@/components/location-sharing-provider";
+import { RegisterServiceWorker } from "@/components/register-service-worker";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,7 +23,9 @@ const dancingScript = Dancing_Script({ subsets: ["latin"], variable: "--font-dan
 export const metadata: Metadata = {
   title: "JW Ministry Tracker",
   description: "JW Ministry Tracker for congregation field ministry coordination",
-  icons: { icon: "/api/congregation-icon" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "JW Ministry", statusBarStyle: "default" },
+  icons: { icon: "/api/congregation-icon", apple: "/mobile/icon-180.png" },
 };
 
 export default async function RootLayout({
@@ -89,6 +92,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="antialiased">
+        <RegisterServiceWorker />
         <LocationSharingProvider>{children}</LocationSharingProvider>
       </body>
     </html>
