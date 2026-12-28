@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { collectNotifications, updateNotificationStore } from "@/lib/notification-storage";
+import { collectNotifications, markAllNotificationsRead, updateNotificationStore } from "@/lib/notification-storage";
 
 async function session() {
   const client = await createClient();
@@ -11,17 +11,12 @@ async function session() {
 }
 
 function isSameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try {
-    const url = new URL(origin);
-    const host = request.headers.get("host");
-    const protocol = process.env.VERCEL === "1" ? "https:" : new URL(request.url).protocol;
-    const site = request.headers.get("sec-fetch-site");
-    return Boolean(host && url.host === host && url.protocol === protocol && (!site || site === "same-origin"));
-  } catch {
-    return false;
-  }
+  // A custom header requires a successful CORS preflight for cross-origin
+  // browser requests. This endpoint does not enable cross-origin access.
+  const site = request.headers.get("sec-fetch-site");
+  return request.headers.get("x-notification-action") === "read"
+    && request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === "application/json"
+    && (!site || site === "same-origin");
 }
 export async function GET() {
   const user = await session();
@@ -42,7 +37,9 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json() as { id?: unknown };
     if (typeof body.id !== "string" || body.id.length > 200) return NextResponse.json({ error: "Invalid notification." }, { status: 400 });
-    const items = await updateNotificationStore(user.id, [], body.id);
+    const items = body.id === "all"
+      ? await markAllNotificationsRead(user.id)
+      : await updateNotificationStore(user.id, [], body.id);
     return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Notification read update failed", error instanceof Error ? error.name : "Unknown error");

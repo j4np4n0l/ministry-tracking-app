@@ -11,6 +11,46 @@ let queue: Promise<unknown> = Promise.resolve();
 let lastSweep = 0;
 export const usesNotificationBlob = () => process.env.APP_NOTIFICATION_STORAGE === "vercel-blob" || process.env.VERCEL === "1";
 
+function readMarkerPath(id: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Invalid user.");
+  return `notification-read/${id}.json`;
+}
+
+async function readAllMarkers(id: string): Promise<string[]> {
+  const result = await get(readMarkerPath(id), { access: "private", useCache: false });
+  if (!result || result.statusCode !== 200) return [];
+  const marker = await new Response(result.stream).json() as { read_at?: string; times?: string[] };
+  return (marker.times ?? (marker.read_at ? [marker.read_at] : []))
+    .filter(value => Number.isFinite(Date.parse(value))).sort();
+}
+
+function withReadMarkers(items: AppNotification[], markers: string[]) {
+  if (!markers.length) return items;
+  return items.map(item => {
+    if (item.read_at) return item;
+    const readAt = markers.find(time => Date.parse(item.created_at) <= Date.parse(time));
+    return readAt ? { ...item, read_at: readAt } : item;
+  });
+}
+
+// A separate receipt avoids rewriting the shared notification file when marking
+// everything read. Newer notifications remain unread.
+export async function markAllNotificationsRead(id: string) {
+  if (!usesNotificationBlob()) return updateNotificationStore(id, [], "all");
+  requireBlobConfiguration();
+  readMarkerPath(id); // Validate the authenticated user's storage key.
+  const current = await get(`notifications/${id}.json`, { access: "private", useCache: false });
+  const items = current?.statusCode === 200 ? (await new Response(current.stream).json() as Store).items : [];
+  const markers = await readAllMarkers(id);
+  const readAt = new Date().toISOString();
+  const recent = markers.filter(time => Date.now() - Date.parse(time) < 31 * DAY);
+  const times = [...new Set([...recent, readAt])].sort();
+  await put(readMarkerPath(id), JSON.stringify({ times }), {
+    access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true,
+  });
+  return withReadMarkers(items, times);
+}
+
 function requireBlobConfiguration() {
   if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Error("Private notification Blob storage is not configured.");
 }
@@ -47,7 +87,13 @@ async function sweepBlob() {
     const page = await list({ prefix: "notifications/", limit: 100, cursor });
     for (const blob of page.blobs) {
       const match = /^notifications\/([0-9a-f-]{36})\.json$/i.exec(blob.pathname);
-      if (match) await updateBlob(match[1], store => clean(store, Date.now()));
+      if (match) {
+        const markers = await readAllMarkers(match[1]);
+        await updateBlob(match[1], store => {
+          store.items = withReadMarkers(store.items, markers);
+          clean(store, Date.now());
+        });
+      }
     }
     cursor = page.hasMore ? page.cursor : undefined;
   } while (cursor);
@@ -98,8 +144,15 @@ async function sweep(now: number, except?: string) {
   lastSweep = now;
 }
 export function cleanNotificationStorage() { return usesNotificationBlob() ? sweepBlob() : exclusive(() => sweep(Date.now())); }
-export function updateNotificationStore(userId: string, incoming: AppNotification[], read?: string | "all") {
-  if (usesNotificationBlob()) return updateBlob(userId, store => applyIncoming(store, incoming, read));
+export async function updateNotificationStore(userId: string, incoming: AppNotification[], read?: string | "all") {
+  if (usesNotificationBlob()) {
+    const [items, markers] = await Promise.all([
+      updateBlob(userId, store => applyIncoming(store, incoming, read)),
+      readAllMarkers(userId),
+    ]);
+    return withReadMarkers(items, markers).filter(item =>
+      !item.read_at || Date.now() - Date.parse(item.read_at) < 3 * DAY);
+  }
   return exclusive(async () => {
     const now = Date.now();
     // Clean inactive users' files as well whenever the app handles notifications.

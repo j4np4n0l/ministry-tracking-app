@@ -54,7 +54,7 @@ export default function NotificationBell() {
     setUpdateError("");
     try {
       const response = await fetch("/api/notifications", {
-        method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+        method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json", "X-Notification-Action": "read" }, body: JSON.stringify({ id }),
       });
       if (!response.ok) throw new Error("Could not mark notification read.");
       const result = await response.json() as { items: Notification[] };
