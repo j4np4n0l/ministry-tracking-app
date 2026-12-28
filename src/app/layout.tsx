@@ -19,8 +19,8 @@ const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfa
 const dancingScript = Dancing_Script({ subsets: ["latin"], variable: "--font-dancing-script", preload: false });
 
 export const metadata: Metadata = {
-  title: "Ministry Tracker",
-  description: "Congregation Ministry Tracking App",
+  title: "JW Ministry Tracker",
+  description: "JW Ministry Tracker for congregation field ministry coordination",
   icons: { icon: "/api/congregation-icon" },
 };
 

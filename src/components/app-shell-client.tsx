@@ -296,7 +296,7 @@ export default function AppShell({
             <div className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ backgroundColor: accentColor }}><Users size={22} /></div>}
 
           <div>
-            <p className="font-semibold">Ministry Tracker</p>
+            <p className="font-semibold">JW Ministry Tracker</p>
             <p className="max-w-40 truncate text-xs text-slate-400" title={congregationName}>
               {congregationName}
             </p>
@@ -336,7 +336,7 @@ export default function AppShell({
             <div className="flex h-20 items-center justify-between border-b border-slate-800 px-5">
               <div className="flex min-w-0 items-center gap-2">
                 {congregationPhoto && <Image src={`/api/congregation-icon?v=${encodeURIComponent(congregationPhoto)}`} alt="Congregation logo" width={32} height={32} unoptimized className="h-8 w-8 rounded-lg object-contain" />}
-                <div className="min-w-0"><span className="font-semibold">Ministry Tracker</span><p className="truncate text-xs text-slate-400">{congregationName}</p></div>
+                <div className="min-w-0"><span className="font-semibold">JW Ministry Tracker</span><p className="truncate text-xs text-slate-400">{congregationName}</p></div>
               </div>
 
               <button

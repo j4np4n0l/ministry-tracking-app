@@ -115,7 +115,7 @@ export default function LoginForm({ initialMode }: { initialMode: "pin" | "exist
     <main className="flex min-h-dvh items-center justify-center bg-gray-100 px-4 py-6">
       <div className="w-full min-w-0 max-w-md rounded-2xl bg-white p-5 shadow-sm sm:p-8">
         <h1 className="text-2xl font-bold text-gray-900">
-          Ministry Tracking App
+          JW Ministry Tracker
         </h1>
 
         <p className="mt-2 text-sm text-gray-500">
