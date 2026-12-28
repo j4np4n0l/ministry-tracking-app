@@ -891,4 +891,3 @@ ALTER TABLE public.visits ENABLE ROW LEVEL SECURITY;
 --
 -- PostgreSQL database dump complete
 --
-

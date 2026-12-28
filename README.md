@@ -1,62 +1,44 @@
-# Ministry Tracker
+# JW Ministry Tracker
 
-A Next.js and Supabase workspace for managing People, visits, territories, groups, and publishers.
+JW Ministry Tracker is a self-hosted workspace for organizing the field ministry of Jehovah’s Witnesses. It helps congregations coordinate return visits, Bible studies, publishers, groups and preaching territories.
 
-## Deployment Model
+This is an independently developed tool. Each congregation manages its own installation, access and data.
 
-Each congregation runs its own hosting deployment and Supabase project. Keep the database, authentication users, storage, and environment secrets separate for each installation.
+## Features
 
-## Local Development
+- **People and visits** — manage records, visit history, follow-ups, partners and map locations.
+- **Territories** — manage boundaries, import KML/KMZ files, assign groups and record work.
+- **Publishers and groups** — manage accounts, roles, group assignments and permissions.
+- **Reports and planning** — review ministry activity, personal notes and reminders.
+- **Approvals and activity** — review sensitive requests and maintain limited activity and technical audit histories.
+- **Data tools** — import and export spreadsheet templates, match photos, and download encrypted selective backups with a guided restore workflow.
+- **Settings** — customize the congregation name, photo, appearance and personal preferences.
 
-1. Install Node.js and run `npm ci`.
-2. Copy `.env.example` to `.env.local` and fill in your own Supabase project values.
-3. Configure the database and first elder using the [installation guide](docs/installation.md).
-4. Run `npm run dev` and open http://localhost:3000.
+## Get started
 
-Generate a unique PIN encryption key with:
+Each congregation needs its own Supabase project and hosting deployment. Never share environment secrets or connect a new congregation to another congregation’s database.
 
-```sh
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
+1. Select **Use this template** on GitHub and open your new repository locally.
+2. Install Node.js 20 or newer, then run `npm ci` and `npm run setup`.
+3. Enter your own Supabase settings in `.env.local`, then run `npm run setup:check`.
+4. Follow the [installation guide](docs/installation.md) to create the database and first elder account.
+5. Run `npm run dev` and open `http://localhost:3000`.
 
-Keep the key and Supabase server secret private. Back up the encryption key securely because saved PINs depend on it.
+For an existing installation, apply only outstanding migrations. Never run the fresh-install schema against an existing database.
 
-## Notification Storage
+## Backups and privacy
 
-Notifications use private app files in `.app-data/notifications` by default.
-Set `APP_NOTIFICATION_STORAGE_DIR` to a private, writable, persistent directory in production.
-Run one app instance with this file store. Ephemeral hosting and multiple independent
-instances cannot reliably share these files. Use a hosting plan with a persistent
-volume or implement a shared storage adapter before deploying there.
+The installation owner can download an encrypted application backup from **Settings → Data Backup**. Select records and photos as needed. Guided restoration previews existing IDs, creates a safety backup and asks for confirmation. Account credentials and permissions require separate recovery. See the [offline backup guide](docs/offline-backup.md) for limitations and recovery steps.
 
-Read notifications are removed after three days. Cleanup runs hourly while the
-app is running and on subsequent requests. Notifications are refreshed every minute
-from recent application records, using the signed-in user's permissions. Apply
-the latest SQL migration to stop the old database notification writes. Existing
-database notification rows are retained for historical review and are not displayed
-by the new notification bell.
+Keep the PIN encryption key, backup passphrases and server secrets in secure storage. Restrict access to congregation data and keep a separate recovery copy.
 
-## Checks
+## Hosting and checks
 
 ```sh
 npm run lint
 npm run build
 ```
 
-## Sharing the Template
+Notifications use a private persistent app directory by default. Configure `APP_NOTIFICATION_STORAGE_DIR` on a host with persistent storage. Serverless hosts require a shared persistent notification storage adapter before deployment. See the installation guide for production checks.
 
-This repository is the source of the official Ministry Tracker application.
-Use `develop` for changes and promote reviewed, tested releases to `main`.
-Each congregation installs the source with its own Supabase project, hosting,
-environment keys, and installation owner. No congregation data is distributed.
-
-For an empty Supabase project, follow [the installation guide](docs/installation.md).
-Existing installations should keep their databases and apply only outstanding
-migrations. Never run `supabase/000_initial_schema.sql` on an existing installation.
-
-To create a source-only archive, run `npm run release:official`. The archive
-excludes Git history, local environment files, and app storage.
-
-Before changing repository visibility or enabling GitHub template sharing,
-review the full Git history for private information and rotate any exposed
-credentials. Current-file cleanup does not remove historical copies.
+To package source without local environment files or app storage, run `npm run release:official`.

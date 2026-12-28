@@ -14,6 +14,7 @@ import { roleLabel } from "@/lib/role-label";
 import Link from "next/link";
 import FontCustomizer from "./font-customizer";
 import { isFontChoice } from "@/lib/font-options";
+import BackupWorkspace from "./backup-workspace";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -96,6 +97,8 @@ export default async function SettingsPage() {
         {profile.role === "admin" && <CongregationNameSettings key={congregation?.congregation_name ?? "Congregation"} currentName={congregation?.congregation_name ?? "Congregation"} photoPath={congregation?.photo_path ?? null} owner={installationOwner === true} />}
         {profile.role === "admin" && <DeletionRequestsManager viewerId={user.id} />}
         {profile.role === "ministerial_servant" && <MinistryApprovals role={profile.role} />}
+
+        {installationOwner === true && <BackupWorkspace />}
 
         {installationOwner === true && <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold">Data Migration</h2>
