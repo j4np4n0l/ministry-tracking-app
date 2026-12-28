@@ -1,0 +1,140 @@
+"use client";
+
+import { DeviceLocationLayer, useDeviceLocation } from "@/components/maps/device-location";
+import { SharedLocationMarkers, useLiveLocationSharing } from "@/components/maps/live-location-sharing";
+import Link from "next/link";
+import { useEffect, useMemo } from "react";
+import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { getFollowUpStatus, followUpColorHex } from "@/lib/follow-up-status";
+import { findTerritoryForPoint, getBoundaryPolygons } from "@/lib/territory-geometry";
+
+export type MapPerson = {
+  id: string;
+  contact_name: string;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  bible_study: boolean;
+  interest_status: string | null;
+  created_at: string;
+  last_visited: string | null;
+  territory_id: string | null;
+};
+export type MapTerritory = { id: string; name: string; boundary_geojson: unknown };
+
+function FitPeople({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
+  const map = useMap();
+
+  useEffect(() => {
+    const locations = people.filter(
+      (person): person is MapPerson & { latitude: number; longitude: number } =>
+        person.latitude !== null && person.longitude !== null
+    );
+    const boundaryPoints = territories.flatMap((territory) => getBoundaryPolygons(territory.boundary_geojson).flat(2));
+    const boundsPoints = [
+      ...locations.map((person) => [person.latitude, person.longitude] as [number, number]),
+      ...boundaryPoints,
+    ];
+    if (boundsPoints.length === 1) {
+      map.setView(boundsPoints[0], 15);
+    } else if (boundsPoints.length > 1) {
+      map.fitBounds(boundsPoints, { padding: [32, 32], maxZoom: 15 });
+    }
+  }, [map, people, territories]);
+
+  return null;
+}
+
+const legend = [
+  ["blue", "Regular person"],
+  ["green", "Bible study, visited within a month"],
+  ["yellow", "Bible study, follow-up after one month"],
+  ["orange", "Bible study, follow-up after two months"],
+  ["red", "No visit for three months"],
+  ["gray", "Not Interested"],
+] as const;
+
+export default function PeopleMapInner({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
+  const device = useDeviceLocation();
+  const live = useLiveLocationSharing(device);
+  const mappedPeople = useMemo(() => people.filter(
+    (person) => person.latitude !== null && person.longitude !== null
+  ), [people]);
+  const firstBoundaryPoint = territories.flatMap((territory) => getBoundaryPolygons(territory.boundary_geojson).flat(2))[0];
+  const center: [number, number] = mappedPeople.length
+    ? [mappedPeople[0].latitude!, mappedPeople[0].longitude!]
+    : firstBoundaryPoint ?? [12.8797, 121.774];
+  const territoryById = new Map(territories.map((territory) => [territory.id, territory]));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-x-4 gap-y-2 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        {legend.map(([color, label]) => (
+          <span key={color} className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <span className="h-3 w-3 rounded-full" style={{ backgroundColor: followUpColorHex[color] }} />
+            {label}
+          </span>
+        ))}
+        {territories.length > 0 && <span className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><span className="h-0.5 w-4 bg-blue-600" />Territory boundary</span>}
+      </div>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="font-semibold">Live location sharing</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Share your location with all active users while this map is open. Sharing stops when you leave or hide the page.</p></div>
+          <button type="button" onClick={live.sharing ? live.stop : live.start} className={live.sharing ? "rounded-xl border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 dark:border-red-800 dark:text-red-400" : "rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white"}>{live.sharing ? "Stop sharing" : "Share my location"}</button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{live.sharing ? (device.point ? "Sharing your location" : "Waiting for GPS permission and location…") : "Location is not shared"} · {live.locations.length} sharing</p>
+        {(live.error || device.error) && <p role="alert" className="mt-2 text-xs text-red-600">{live.error || device.error}</p>}
+      </section>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
+        <MapContainer center={center} zoom={mappedPeople.length || territories.length ? 13 : 6} scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
+          <FitPeople people={mappedPeople} territories={territories} />
+          <DeviceLocationLayer device={device} />
+          <SharedLocationMarkers locations={live.locations} ownId={device.profile?.id} />
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          {territories.flatMap((territory) => getBoundaryPolygons(territory.boundary_geojson).map((polygon, index) => (
+            <Polygon key={`${territory.id}-${index}`} positions={polygon} pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.08, weight: 2 }}>
+              <Tooltip sticky>{territory.name}</Tooltip>
+            </Polygon>
+          )))}
+          {mappedPeople.map((person) => {
+            const status = getFollowUpStatus(person);
+            const color = followUpColorHex[status.color];
+            const linkedTerritory = (person.territory_id ? territoryById.get(person.territory_id) : null)
+              ?? findTerritoryForPoint(territories, person.latitude!, person.longitude!);
+            return (
+              <CircleMarker
+                key={person.id}
+                center={[person.latitude!, person.longitude!]}
+                radius={9}
+                pathOptions={{ color: "white", weight: 2, fillColor: color, fillOpacity: 0.95 }}
+              >
+                <Popup>
+                  <div className="min-w-40 space-y-1">
+                    <Link href={`/contacts/${person.id}`} className="font-semibold text-blue-700 hover:underline">
+                      {person.contact_name}
+                    </Link>
+                    {person.city && <p className="text-xs text-slate-500">{person.city}</p>}
+                    {linkedTerritory && <p className="text-xs text-slate-500">Territory: {linkedTerritory.name}</p>}
+                    <p className="text-xs font-medium" style={{ color }}>{status.label}</p>
+                  </div>
+                </Popup>
+              </CircleMarker>
+            );
+          })}
+        </MapContainer>
+      </div>
+      {mappedPeople.length === 0 && territories.length === 0 && (
+        <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          None of the people in this view have a saved map location yet.
+        </p>
+      )}
+      {mappedPeople.length === 0 && territories.length > 0 && <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">Territory boundaries are shown. People pins appear when their records have a saved map location.</p>}
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Showing {mappedPeople.length.toLocaleString()} of {people.length.toLocaleString()} people with saved locations.
+      </p>
+    </div>
+  );
+}

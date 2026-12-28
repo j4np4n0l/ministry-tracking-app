@@ -1,0 +1,37 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+
+export default function LogoutButton() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function signOut() {
+    setLoading(true);
+    setError("");
+
+    const { error: signOutError } = await createClient().auth.signOut();
+    if (signOutError) {
+      setError("Could not sign out. Please try again.");
+      setLoading(false);
+      return;
+    }
+
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-2">
+      <button type="button" onClick={() => void signOut()} disabled={loading} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950 sm:w-auto">
+        <LogOut size={16} />
+        {loading ? "Signing out…" : "Log out"}
+      </button>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </div>
+  );
+}

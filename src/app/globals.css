@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@custom-variant dark (&:where(.dark, .dark *));
+:root {
+    --background: #f8fafc;
+    --foreground: #0f172a;
+    --accent-color: #2563eb;
+    --accent-foreground: #ffffff;
+    --accent-soft: color-mix(in srgb, var(--accent-color) 10%, transparent);
+    --accent-border: color-mix(in srgb, var(--accent-color) 35%, transparent);
+    --app-font: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+html[data-font="lato"] { --app-font: var(--font-lato), Arial, Helvetica, sans-serif; }
+html[data-font="playfair"] { --app-font: var(--font-playfair), Georgia, serif; }
+html[data-font="dancing-script"] { --app-font: var(--font-dancing-script), cursive; }
+
+html.dark {
+    --background: #020617;
+    --foreground: #f1f5f9;
+}
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-accent: var(--accent-color);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-border: var(--accent-border);
+    --font-sans: var(--app-font);
+    --font-mono: var(--font-geist-mono);
+}
+
+body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--app-font);
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Keep map controls within their map when dialogs and menus open. */
+.leaflet-container { isolation: isolate; font-family: var(--app-font); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+
+/* Reusable accent utilities */
+
+.bg-accent {
+    background-color: var(--accent-color);
+}
+
+.text-accent {
+    color: var(--accent-color);
+}
+
+.border-accent {
+    border-color: var(--accent-color);
+}
+
+.bg-accent-soft {
+    background-color: var(--accent-soft);
+}
+
+.border-accent-soft {
+    border-color: var(--accent-border);
+}
