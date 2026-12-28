@@ -112,7 +112,7 @@ export default function AppShell({
       const { data } = await supabase.from("congregation_settings").select("congregation_name, photo_path").eq("id", 1).maybeSingle();
       if (mounted && data?.congregation_name) { setCongregationName(data.congregation_name); setCongregationPhoto(data.photo_path ?? null); }
     }
-    void loadName();
+    // The server already supplies the current branding on navigation.
     const refresh = () => { void loadName(); };
     const channel = supabase.channel("congregation-branding")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "congregation_settings" }, refresh)

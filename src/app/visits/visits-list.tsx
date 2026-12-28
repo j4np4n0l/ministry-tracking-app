@@ -1,13 +1,14 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import RequestVisitDeletion from "@/components/request-visit-deletion";
 import CalendarDateInput from "@/components/calendar-date-input";
 import PublisherPicker from "@/components/publisher-picker";
-import { Pagination, usePagination } from "@/components/pagination";
+import { Pagination } from "@/components/pagination";
+import { useVisitPages } from "./use-visit-pages";
 import VisitRecordDialog, { type VisitDetails, type VisitEdit } from "@/components/visit-record-dialog";
 import {
   Search,
@@ -71,6 +72,7 @@ type VisitsListProps = {
   publishers: Publisher[];
   currentUserId: string;
   role: string;
+  initialStats: { total: number; month: number; people: number };
 };
 
 function getLocalDateString() {
@@ -129,10 +131,14 @@ export default function VisitsList({
   publishers,
   currentUserId,
   role,
+  initialStats,
 }: VisitsListProps) {
   const supabase = createClient();
 
   const [visits, setVisits] = useState<Visit[]>(initialVisits);
+  const [stats, setStats] = useState(initialStats);
+  const [page, setPage] = useState(1);
+  const { ensurePages, loadingPages, pageError } = useVisitPages(initialStats.total, setVisits);
   const [search, setSearch] = useState("");
   function updateVisit(visit: Visit, edit: VisitEdit) {
     setVisits((current) => current.map((item) => item.id !== visit.id ? item : {
@@ -148,6 +154,11 @@ export default function VisitsList({
     }));
   }
   const [dateFilter, setDateFilter] = useState("all");
+  useEffect(() => {
+    if (!search.trim() && dateFilter === "all") return;
+    const timer = window.setTimeout(() => { void ensurePages(Infinity); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search, dateFilter, ensurePages]);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -208,23 +219,23 @@ export default function VisitsList({
       return matchesSearch && matchesDate;
     });
   }, [visits, search, dateFilter, publishers]);
-  const pagination = usePagination(filteredVisits, 100, JSON.stringify([search, dateFilter]));
-
-  const totalVisits = visits.length;
-
-  const visitsThisMonth = visits.filter((visit) => {
-    const date = new Date(`${visit.date_visited}T00:00:00`);
-    const today = new Date();
-
-    return (
-      date.getMonth() === today.getMonth() &&
-      date.getFullYear() === today.getFullYear()
-    );
-  }).length;
-
-  const uniqueContacts = new Set(
-    visits.map((visit) => visit.contact_id)
-  ).size;
+  const filtering = Boolean(search.trim()) || dateFilter !== "all";
+  const total = filtering ? filteredVisits.length : stats.total;
+  const pages = Math.max(1, Math.ceil(total / 100));
+  const currentPage = Math.min(page, pages);
+  const changePage = useCallback((next: number) => {
+    const target = Math.max(1, Math.min(pages, next));
+    if (filtering) setPage(target);
+    else void ensurePages(target).then((loaded) => { if (loaded) setPage(target); });
+  }, [pages, filtering, ensurePages]);
+  const pagination = {
+    page: currentPage, pages, size: 100, total,
+    items: filteredVisits.slice((currentPage - 1) * 100, currentPage * 100),
+    setPage: changePage,
+  };
+  const totalVisits = stats.total;
+  const visitsThisMonth = stats.month;
+  const uniqueContacts = stats.people;
 
   function resetForm() {
     setContactId("");
@@ -262,6 +273,8 @@ export default function VisitsList({
 
     if (isOverseer && !assignedPublisher) { setError("Select an assigned publisher."); return; }
     setSaving(true);
+    const { count: previousVisits, error: countError } = await supabase.from("visits")
+      .select("id", { count: "exact", head: true }).eq("contact_id", contactId);
 
     const overseerResult = isOverseer ? await supabase.rpc("record_overseer_visit", {
       p_contact: contactId, p_date: dateVisited, p_topic: topic, p_bible_text: bibleText,
@@ -380,6 +393,13 @@ export default function VisitsList({
         return b.created_at.localeCompare(a.created_at);
       })
     );
+    const today = new Date();
+    const month = dateVisited.slice(0, 7) === today.toISOString().slice(0, 7);
+    setStats((current) => ({
+      total: current.total + 1,
+      month: current.month + Number(month),
+      people: current.people + Number(!countError && previousVisits === 0),
+    }));
 
     resetForm();
     setShowForm(false);
@@ -466,7 +486,7 @@ export default function VisitsList({
           <input
             type="text"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
             placeholder="Search people, topics, publishers..."
             className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-blue-500 dark:border-gray-800 dark:bg-gray-900"
           />
@@ -479,7 +499,7 @@ export default function VisitsList({
           />
           <select
             value={dateFilter}
-            onChange={(event) => setDateFilter(event.target.value)}
+            onChange={(event) => { setDateFilter(event.target.value); setPage(1); }}
             className="w-full appearance-none rounded-lg border border-gray-200 bg-white py-2.5 pl-9 pr-9 text-sm outline-none focus:border-blue-500 dark:border-gray-800 dark:bg-gray-900"
           >
             <option value="all">All Dates</option>
@@ -494,6 +514,8 @@ export default function VisitsList({
         </div>
       </div>
 
+      {loadingPages && <p role="status" className="text-sm text-slate-500">Loading more visits…</p>}
+      {pageError && <p role="alert" className="text-sm text-red-600">{pageError} <button type="button" className="underline" onClick={() => void ensurePages(filtering ? Infinity : page + 1)}>Retry</button></p>}
       {/* Visits list */}
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
         {filteredVisits.length === 0 ? (

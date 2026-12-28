@@ -127,6 +127,10 @@ export default function LoginForm({ initialMode }: { initialMode: "pin" | "exist
           <a href="/login?mode=existing" aria-current={mode === "existing" ? "page" : undefined} className={`flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-sm font-medium touch-manipulation ${mode === "existing" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"}`}>Existing Account</a>
         </nav>
 
+        <p className="mt-3 text-xs text-gray-600">
+          You’ll stay signed in on this device until you log out or your session expires. Use a trusted device.
+        </p>
+
         {mode === "pin" ? <form onSubmit={handlePinLogin} className="mt-5 space-y-5">
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">Login name</label>
