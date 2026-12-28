@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCheck } from "lucide-react";
 import { elderWording } from "@/lib/role-label";
@@ -15,13 +15,18 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [updateError, setUpdateError] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const mutation = useRef(0);
+  const saving = useRef(false);
 
   const loadNotifications = useCallback(async () => {
+    const version = mutation.current;
     try {
       const response = await fetch("/api/notifications", { cache: "no-store" });
       if (!response.ok) throw new Error("Notifications could not be loaded.");
       const result = await response.json() as { items: Notification[] };
-      setItems(result.items); setLoadError("");
+      if (version === mutation.current && !saving.current) { setItems(result.items); setLoadError(""); }
     } catch { setLoadError("Notifications could not be loaded from app storage."); }
     finally { setLoading(false); }
   }, []);
@@ -42,14 +47,21 @@ export default function NotificationBell() {
 
   const unread = items.filter((item) => !item.read_at).length;
   async function markRead(id: string) {
+    if (saving.current) return;
+    saving.current = true;
+    mutation.current += 1;
+    setUpdating(true);
+    setUpdateError("");
     try {
       const response = await fetch("/api/notifications", {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+        method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
       });
       if (!response.ok) throw new Error("Could not mark notification read.");
       const result = await response.json() as { items: Notification[] };
       setItems(result.items);
-    } catch { setLoadError("Could not mark notification read. Please try again."); }
+      setLoadError("");
+    } catch { setUpdateError("Could not mark notifications as read. Please try again."); }
+    finally { saving.current = false; setUpdating(false); }
   }
   async function markAllRead() { await markRead("all"); }
 
@@ -63,8 +75,9 @@ export default function NotificationBell() {
       {open && <div className="absolute right-0 top-full z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <h2 className="font-semibold">Notifications</h2>
-          <button type="button" onClick={() => void markAllRead()} disabled={unread === 0} className="inline-flex items-center gap-1 text-xs font-medium text-accent disabled:opacity-40"><CheckCheck size={14} />Mark all read</button>
+          <button type="button" onClick={() => void markAllRead()} disabled={unread === 0 || updating} className="inline-flex items-center gap-1 text-xs font-medium text-accent disabled:opacity-40"><CheckCheck size={14} />{updating ? "Saving…" : "Mark all read"}</button>
         </div>
+        {updateError && <p role="alert" className="px-4 py-2 text-sm text-amber-700 dark:text-amber-300">{updateError}</p>}
         <div className="max-h-[min(28rem,70vh)] overflow-y-auto">
           {loadError ? <p role="alert" className="p-4 text-sm text-amber-700 dark:text-amber-300">{loadError}</p> : loading ? <p className="p-4 text-sm text-slate-500">Loading notifications…</p> : items.length === 0 ? <p className="p-4 text-sm text-slate-500 dark:text-slate-400">You’re all caught up.</p> : items.map((item) => <Link key={item.id} href={item.href || "/settings"} onClick={() => { setOpen(false); if (!item.read_at) void markRead(item.id); }} className={`block border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800 ${item.read_at ? "" : "bg-blue-50/70 dark:bg-blue-950/20"}`}>
             <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.read_at ? "bg-transparent" : "bg-accent"}`} /><div className="min-w-0"><p className="text-sm font-semibold">{elderWording(item.title)}</p><p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{elderWording(item.message)}</p><p className="mt-1 text-xs text-slate-500">{formatWhen(item.created_at)}</p></div></div>
