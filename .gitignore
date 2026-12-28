@@ -43,6 +43,7 @@ next-env.d.ts
 # Local database and private data
 .app-data/
 releases/
+supabase/fresh-install.generated.sql
 supahbase.txt
 *.dump
 *.backup

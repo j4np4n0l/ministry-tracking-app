@@ -1,14 +1,37 @@
-# Official Source Release
+# Install Ministry Tracker for Your Congregation
 
-This archive contains application source and an empty database schema. It contains no congregation records, account credentials, uploaded photos, notification files, or Git history.
+Each congregation needs its own Supabase project and hosting account. These steps start with an empty database. Never use the fresh-install SQL on an existing installation.
 
-## Prepare a new installation
+## 1. Prepare
 
-1. Create a separate Supabase project and hosting project. Never connect a new congregation to an existing congregation's database.
-2. Run `npm ci`. Copy `.env.example` to `.env.local` and enter the new project's URL, publishable key, and server secret. Generate a unique encryption key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Keep the server secret and encryption key private.
-3. On an empty Supabase project, run `supabase/000_initial_schema.sql` in SQL Editor, then run the files in `supabase/migrations` in filename order. This baseline is derived from the project's historical clean schema and still requires verification on a fresh staging project. Stop if any SQL fails. Do not run the baseline against an existing installation.
-4. Create the first elder through Supabase Auth and create the matching active `public.profiles` row using the same Auth user ID. Set the profile's first and last names and role `admin`. Configure the installation owner with the SQL below, replacing the UUID.
-5. Start the app with `npm run dev`, sign in using the configured Auth account, and set the congregation name and logo in Settings.
+Install Node.js 20 or newer, download the source, and open a terminal in the project folder. Run:
+
+```sh
+npm ci
+npm run setup
+```
+
+This creates `.env.local` and generates a unique PIN encryption key. It leaves an existing file unchanged. Open `.env.local` and enter your own Supabase project URL, publishable key and server secret from the Supabase dashboard. Keep the server secret and encryption key private. Do not upload this file to GitHub.
+
+```sh
+npm run setup:check
+```
+
+This checks the format of your local settings. It does not verify the connection.
+
+## 2. Create the database
+
+Create a new, empty Supabase project. Run:
+
+```sh
+npm run setup:sql
+```
+
+Open `supabase/fresh-install.generated.sql`, copy its contents into the Supabase SQL Editor, and run it once. The file combines the empty schema and ordered migrations. This combined installation has not yet been verified against a fresh hosted Supabase project. If SQL reports an error, stop and review it before continuing. The generated file is local and ignored by Git.
+
+## 3. Set up the first elder
+
+In Supabase Authentication, create a user with an email and password. Copy the user ID. Create the matching active `public.profiles` row with the same ID, separate first and last names, and role `admin`. Then run the following SQL with that ID in place of the placeholder.
 
 ```sql
 insert into public.installation_owner (singleton, user_id)
@@ -18,16 +41,20 @@ where id = '00000000-0000-0000-0000-000000000000'::uuid
 on conflict (singleton) do update set user_id = excluded.user_id;
 ```
 
-Add city names for territory filtering as needed using the SQL Editor:
+## 4. Start and customize
+
+```sh
+npm run dev
+```
+
+Open http://localhost:3000 and sign in with the elder account. Set the congregation name and photo in Settings. Add cities in Supabase as needed:
 
 ```sql
 insert into public.cities (name) values ('Your city') on conflict (name) do nothing;
 ```
 
-## Before production
+## 5. Deploy
 
-Verify sign-in, owner permissions, row-level security, uploads, imports, and backups on staging. Configure a private persistent notification volume as described in the README. Use a separate secret and encryption key for every installation. Do not copy data, storage objects, or environment files from another congregation.
+Run `npm run build` and configure your hosting service with the same environment variables. Use a private persistent directory for notifications, as described in the README. Back up the encryption key securely. Test sign-in, permissions, uploads and imports before inviting users.
 
-## Build another source archive
-
-Run `node scripts/create-official-release.mjs`. The archive is written to `releases/ministry-tracker-source.zip`. Review it before sharing.
+For an existing installation, apply only outstanding migrations in filename order. Never run the fresh-install SQL there.

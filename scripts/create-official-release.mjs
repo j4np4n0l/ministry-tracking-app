@@ -23,6 +23,7 @@ copyTree("src");
 copyTree("public");
 copyTree("supabase/migrations");
 for (const name of ["package.json", "package-lock.json", "tsconfig.json", "next.config.ts", "eslint.config.mjs", ".env.example", ".gitignore", "README.md", "docs/official-installation.md", "scripts/create-official-release.mjs"]) addFile(name);
+addFile("scripts/setup-installation.mjs");
 delete files["ministry-tracker/src/app/api/data-migration/repair-publishers/route.ts"];
 
 const baselinePath = existsSync(join(root, "supabase/000_initial_schema.sql"))
