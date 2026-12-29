@@ -120,7 +120,7 @@ export default async function Home() {
       description: "All recorded visits",
     },
     {
-      label: "Active Publishers",
+      label: "Publishers",
       value: publisherError ? "—" : (publisherCount ?? 0).toLocaleString(),
       icon: UserRound,
       description: "Registered active accounts",
