@@ -4,7 +4,7 @@ import { DeviceLocationLayer, useDeviceLocation } from "@/components/maps/device
 import { SharedLocationMarkers, useSharedLocations } from "@/components/maps/live-location-sharing";
 import { useLocationSharing } from "@/components/location-sharing-provider";
 import Link from "next/link";
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useMemo, useReducer, useState } from "react";
 import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { getFollowUpStatus, followUpColorHex, type FollowUpColor } from "@/lib/follow-up-status";
 import { findTerritoryForPoint, getBoundaryPolygons } from "@/lib/territory-geometry";
@@ -56,7 +56,6 @@ const legend = [
   ["gray", "Not Interested"],
 ] as const;
 
-const CLUSTER_MAX_ZOOM = 13;
 const colorTieOrder: FollowUpColor[] = ["red", "orange", "yellow", "green", "blue", "gray"];
 
 function dominantPinColor(people: MapPerson[]): FollowUpColor {
@@ -65,63 +64,71 @@ function dominantPinColor(people: MapPerson[]): FollowUpColor {
   return colorTieOrder.reduce((best, color) => counts[color] > counts[best] ? color : best);
 }
 
-function PeopleMarkers({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
+function PeopleMarkers({ people, territories, tilesReady }: { people: MapPerson[]; territories: MapTerritory[]; tilesReady: boolean }) {
   const map = useMapEvents({});
-  const [, updateViewport] = useReducer((n: number) => n + 1, 0);
+  const [viewport, updateViewport] = useReducer((n: number) => n + 1, 0);
+  const [progress, setProgress] = useState({ viewport: -1, people: null as MapPerson[] | null, count: 0 });
   useMapEvents({ moveend: updateViewport, zoomend: updateViewport });
   const zoom = map.getZoom();
   const bounds = map.getBounds().pad(0.15);
-  const groups = new Map<string, MapPerson[]>();
-  const coincident = new Map<string, MapPerson[]>();
-  for (const person of people) {
-    if (person.latitude === null || person.longitude === null || !bounds.contains([person.latitude, person.longitude])) continue;
-    const point = map.project([person.latitude, person.longitude], zoom);
-    if (zoom > CLUSTER_MAX_ZOOM) {
-      const locationKey = `${person.latitude}:${person.longitude}`;
-      const sameLocation = coincident.get(locationKey) ?? [];
-      sameLocation.push(person);
-      coincident.set(locationKey, sameLocation);
+  const groups = useMemo(() => {
+    const result = new Map<string, MapPerson[]>();
+    for (const person of people) {
+      if (person.latitude === null || person.longitude === null || !bounds.contains([person.latitude, person.longitude])) continue;
+      const point = map.project([person.latitude, person.longitude], zoom);
+      const key = `${Math.floor(point.x / 48)}:${Math.floor(point.y / 48)}`;
+      const group = result.get(key);
+      if (group) group.push(person); else result.set(key, [person]);
     }
-    const key = zoom <= CLUSTER_MAX_ZOOM
-      ? `${Math.floor(point.x / 48)}:${Math.floor(point.y / 48)}`
-      : person.id;
-    const group = groups.get(key);
-    if (group) group.push(person); else groups.set(key, [person]);
-  }
-  const territoryById = new Map(territories.map((territory) => [territory.id, territory]));
-  return <>{Array.from(groups.entries()).map(([key, group]) => {
-    const person = group[0];
+    return Array.from(result.entries());
+    // Bounds change when the map emits moveend or zoomend.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [people, map, zoom, viewport]);
+  useEffect(() => {
+    if (!tilesReady) return;
+    const timer = window.setInterval(() => {
+      setProgress((previous) => ({ viewport, people, count: Math.min(groups.length,
+        previous.viewport === viewport && previous.people === people ? previous.count + 20 : 20) }));
+    }, 80);
+    const stop = window.setTimeout(() => window.clearInterval(timer), Math.ceil(groups.length / 20) * 80 + 80);
+    return () => { window.clearInterval(timer); window.clearTimeout(stop); };
+  }, [tilesReady, viewport, people, groups.length]);
+  const revealed = tilesReady && progress.viewport === viewport && progress.people === people ? progress.count : 0;
+  const territoryById = useMemo(() => new Map(territories.map((territory) => [territory.id, territory])), [territories]);
+  const displayGroups = groups.flatMap(([key, group], index): [string, MapPerson[]][] => {
+    if (index >= revealed || group.length === 1) return [[key, group]];
+    const locations = new Map<string, MapPerson[]>();
+    for (const person of group) {
+      const location = `${person.latitude}:${person.longitude}`;
+      const members = locations.get(location) ?? [];
+      members.push(person);
+      locations.set(location, members);
+    }
+    return Array.from(locations, ([location, members]) => [`${key}-${location}`, members]);
+  });
+  return <>{displayGroups.flatMap(([key, group]) => {
     if (group.length > 1) {
       const center: [number, number] = [
         group.reduce((sum, p) => sum + p.latitude!, 0) / group.length,
         group.reduce((sum, p) => sum + p.longitude!, 0) / group.length,
       ];
-      return <CircleMarker key={`cluster-${key}`} center={center} radius={Math.min(22, 13 + Math.log2(group.length) * 2)}
+      return [<CircleMarker key={`cluster-${key}`} center={center} radius={Math.min(22, 13 + Math.log2(group.length) * 2)}
         pathOptions={{ color: "white", weight: 2, fillColor: followUpColorHex[dominantPinColor(group)], fillOpacity: 0.95 }}>
         <Tooltip permanent direction="center" className="people-cluster-count">{group.length}</Tooltip>
         <Popup>
           <div className="space-y-2">
-            {zoom < 18 && <button type="button" className="font-semibold text-blue-700" onClick={() => map.setView(center, Math.min(18, zoom + 2))}>Zoom In</button>}
+            {zoom < 18 && new Set(group.map((p) => `${p.latitude}:${p.longitude}`)).size > 1 && <button type="button" className="font-semibold text-blue-700" onClick={() => map.setView(center, Math.min(18, zoom + 2))}>Zoom In</button>}
             <ul className="max-h-40 space-y-1 overflow-y-auto">{group.map((p) => <li key={p.id}><Link href={`/contacts/${p.id}`} className="text-blue-700 hover:underline">{p.contact_name}</Link></li>)}</ul>
           </div>
         </Popup>
-      </CircleMarker>;
+      </CircleMarker>];
     }
+    return group.map((person) => {
     const status = getFollowUpStatus(person);
     const color = followUpColorHex[status.color];
     const linkedTerritory = (person.territory_id ? territoryById.get(person.territory_id) : null)
       ?? findTerritoryForPoint(territories, person.latitude!, person.longitude!);
-    const sameLocation = coincident.get(`${person.latitude}:${person.longitude}`);
-    let markerCenter: [number, number] = [person.latitude!, person.longitude!];
-    if (sameLocation && sameLocation.length > 1) {
-      const index = sameLocation.findIndex((p) => p.id === person.id);
-      const angle = (index / sameLocation.length) * Math.PI * 2;
-      const radius = Math.max(13, sameLocation.length * 4);
-      const point = map.project(markerCenter, zoom);
-      const position = map.unproject([point.x + Math.cos(angle) * radius, point.y + Math.sin(angle) * radius], zoom);
-      markerCenter = [position.lat, position.lng];
-    }
-    return <CircleMarker key={person.id} center={markerCenter} radius={9}
+    return <CircleMarker key={person.id} center={[person.latitude!, person.longitude!]} radius={9}
       pathOptions={{ color: "white", weight: 2, fillColor: color, fillOpacity: 0.95 }}>
       <Popup><div className="min-w-40 space-y-1">
         <Link href={`/contacts/${person.id}`} className="font-semibold text-blue-700 hover:underline">{person.contact_name}</Link>
@@ -130,10 +137,17 @@ function PeopleMarkers({ people, territories }: { people: MapPerson[]; territori
         <p className="text-xs font-medium" style={{ color }}>{status.label}</p>
       </div></Popup>
     </CircleMarker>;
+    });
   })}</>;
 }
 
 export default function PeopleMapInner({ people, territories, focusPeople = false }: { people: MapPerson[]; territories: MapTerritory[]; focusPeople?: boolean }) {
+  const [tilesReady, setTilesReady] = useState(false);
+  useEffect(() => {
+    // Continue if the tile provider is slow or unavailable.
+    const fallback = window.setTimeout(() => setTilesReady(true), 4000);
+    return () => window.clearTimeout(fallback);
+  }, []);
   const device = useDeviceLocation();
   const live = useLocationSharing();
   const shared = useSharedLocations();
@@ -173,6 +187,7 @@ export default function PeopleMapInner({ people, territories, focusPeople = fals
           <DeviceLocationLayer device={device} />
           <SharedLocationMarkers locations={shared.locations} ownId={device.profile?.id} />
           <TileLayer
+            eventHandlers={{ load: () => setTilesReady(true) }}
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
@@ -181,7 +196,7 @@ export default function PeopleMapInner({ people, territories, focusPeople = fals
               <Tooltip sticky>{territory.name}</Tooltip>
             </Polygon>
           ))}
-          <PeopleMarkers people={mappedPeople} territories={territories} />
+          <PeopleMarkers people={mappedPeople} territories={territories} tilesReady={tilesReady} />
         </MapContainer>
       </div>
       {mappedPeople.length === 0 && territories.length === 0 && (
