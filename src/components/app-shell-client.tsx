@@ -29,6 +29,7 @@ import NotificationBell from "@/components/notification-bell";
 import ProfileAvatar from "@/components/profile-avatar";
 import { roleLabel } from "@/lib/role-label";
 import { MessageSquarePlus } from "lucide-react";
+import UserPresence from "@/components/user-presence";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -292,6 +293,7 @@ export default function AppShell({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+      <UserPresence />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-slate-900 text-white lg:flex">
         <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
           {congregationPhoto ? <Image src={`/api/congregation-icon?v=${encodeURIComponent(congregationPhoto)}`} alt="Congregation logo" width={40} height={40} unoptimized className="h-10 w-10 rounded-xl object-contain" /> :

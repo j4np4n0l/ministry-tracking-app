@@ -16,6 +16,7 @@ import FontCustomizer from "./font-customizer";
 import { isFontChoice } from "@/lib/font-options";
 import BackupWorkspace from "./backup-workspace";
 import ClearCacheSettings from "./clear-cache-settings";
+import OnlineUsers from "./online-users";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -100,6 +101,7 @@ export default async function SettingsPage() {
         {profile.role === "ministerial_servant" && <MinistryApprovals role={profile.role} />}
 
         {installationOwner === true && <BackupWorkspace />}
+        {installationOwner === true && <OnlineUsers />}
 
         {installationOwner === true && <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold">Data Migration</h2>

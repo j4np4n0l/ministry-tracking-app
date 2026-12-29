@@ -17,6 +17,7 @@ export default function LogoutButton() {
     setError("");
 
     await locationSharing.stop();
+    try { await createClient().rpc("clear_user_presence"); } catch { /* Presence expires automatically. */ }
     const { error: signOutError } = await createClient().auth.signOut();
     if (signOutError) {
       setError("Could not sign out. Please try again.");
