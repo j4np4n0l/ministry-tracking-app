@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       if (photo) {
         try {
           const png = await sharp(Buffer.from(await photo.arrayBuffer())).resize(size, size, { fit: "contain" }).png().toBuffer();
-          return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": version === data.photo_path ? "public, max-age=31536000, immutable" : "no-store" } });
+          return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": version === data.photo_path ? "public, max-age=31536000, immutable" : version ? "no-store" : "public, max-age=60, stale-while-revalidate=300" } });
         } catch { /* Use the default icon. */ }
       }
     }
