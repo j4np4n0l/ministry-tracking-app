@@ -33,10 +33,10 @@ export default async function PlannerPage() {
     noticeError = true;
   }
   return <AppShell fullName={profile.full_name} role={profile.role} initialAccentColor={profile.accent_color || "#2563EB"} initialThemeMode={profile.theme_preference || "system"}>
-    <div className="mb-5">
+    <PersonalWorkspace ownerId={user.id} />
+    <div className="mt-5">
       {noticeError ? <p role="alert" className="text-sm text-red-600">Could not load follow-up notifications. Refresh to try again.</p>
         : <FollowUpNotifications ownerId={user.id} notices={notices} />}
     </div>
-    <PersonalWorkspace ownerId={user.id} />
   </AppShell>;
 }

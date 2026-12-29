@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Pagination, usePagination } from "@/components/pagination";
 import { followUpColorClasses, type FollowUpColor } from "@/lib/follow-up-status";
@@ -12,10 +13,22 @@ type Preferences = { disabled: boolean; read: string[]; cleared: string[] };
 const initial: Preferences = { disabled: false, read: [], cleared: [] };
 
 export default function FollowUpNotifications({ ownerId, notices }: { ownerId: string; notices: FollowUpNotice[] }) {
+  const router = useRouter();
   const storageKey = `follow-up-notifications:${ownerId}`;
   const [preferences, setPreferences] = useState<Preferences>(initial);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
@@ -65,7 +78,7 @@ export default function FollowUpNotifications({ ownerId, notices }: { ownerId: s
         <ul className="mt-3 space-y-2">{pagination.items.map((notice) => <li key={notice.id}
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
           <div><Link href={`/contacts/${notice.personId}`} onClick={() => markRead([notice.id])}
-            className="font-semibold text-accent hover:underline">{notice.name}</Link>
+            className="font-semibold text-slate-900 hover:underline dark:text-white">{notice.name}</Link>
             <p className="mt-1 text-xs text-slate-500">Last visit or recorded date · {notice.referenceDate}</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-2 py-1 text-xs font-medium ${followUpColorClasses[notice.color]}`}>{notice.label}</span>

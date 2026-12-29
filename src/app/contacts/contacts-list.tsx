@@ -128,7 +128,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
   }, [newestFirstContacts, search, selectedCity, studyFilter, followUpFilter]);
 
   const followUpCount = contacts.filter((contact) => getFollowUpStatus(contact).isOverdue).length;
-  const pagination = usePagination(filteredContacts, 50, JSON.stringify([search, selectedCity, studyFilter, followUpFilter]));
+  const pagination = usePagination(filteredContacts, 20, JSON.stringify([search, selectedCity, studyFilter, followUpFilter]));
 
   return (
     <div className="space-y-6">
@@ -202,7 +202,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
               <p className="text-2xl font-bold">{followUpCount.toLocaleString()}</p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Bible studies 1+ month overdue, or anyone 3+ months</p>
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">People with no visit for 2+ months</p>
         </button>
       </section>
 
@@ -223,9 +223,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
         </div>
       </section>
 
-      {viewMode === "map" ? (
-        <PeopleMap people={filteredContacts} territories={territories} />
-      ) : <section className="space-y-4">
+      <section className="space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row">
           <div className="relative flex-1">
             <Search
@@ -293,6 +291,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           )}
         </div>
 
+        {viewMode === "map" ? <PeopleMap people={filteredContacts} territories={territories} focusPeople={Boolean(search.trim())} /> : <>
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -407,7 +406,8 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           )}
         </div>
         <Pagination {...pagination} />
-      </section>}
+        </>}
+      </section>
     </div>
   );
 }

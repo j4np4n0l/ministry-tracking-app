@@ -24,7 +24,7 @@ export type MapPerson = {
 };
 export type MapTerritory = { id: string; name: string; boundary_geojson: unknown };
 
-function FitPeople({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
+function FitPeople({ people, territories, focusPeople }: { people: MapPerson[]; territories: MapTerritory[]; focusPeople: boolean }) {
   const map = useMap();
 
   useEffect(() => {
@@ -32,7 +32,7 @@ function FitPeople({ people, territories }: { people: MapPerson[]; territories: 
       (person): person is MapPerson & { latitude: number; longitude: number } =>
         person.latitude !== null && person.longitude !== null
     );
-    const boundaryPoints = territories.flatMap((territory) => getBoundaryPolygons(territory.boundary_geojson).flat(2));
+    const boundaryPoints = focusPeople && locations.length ? [] : territories.flatMap((territory) => getBoundaryPolygons(territory.boundary_geojson).flat(2));
     const boundsPoints = [
       ...locations.map((person) => [person.latitude, person.longitude] as [number, number]),
       ...boundaryPoints,
@@ -42,21 +42,21 @@ function FitPeople({ people, territories }: { people: MapPerson[]; territories: 
     } else if (boundsPoints.length > 1) {
       map.fitBounds(boundsPoints, { padding: [32, 32], maxZoom: 15 });
     }
-  }, [map, people, territories]);
+  }, [map, people, territories, focusPeople]);
 
   return null;
 }
 
 const legend = [
-  ["blue", "Regular person"],
-  ["green", "Bible study, visited within a month"],
-  ["yellow", "Bible study, follow-up after one month"],
-  ["orange", "Bible study, follow-up after two months"],
-  ["red", "No visit for three months"],
+  ["blue", "Regular, under two months"],
+  ["green", "Bible study, under two months"],
+  ["yellow", "No visit for two months"],
+  ["orange", "No visit for six months"],
+  ["red", "No visit for one year"],
   ["gray", "Not Interested"],
 ] as const;
 
-export default function PeopleMapInner({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
+export default function PeopleMapInner({ people, territories, focusPeople = false }: { people: MapPerson[]; territories: MapTerritory[]; focusPeople?: boolean }) {
   const device = useDeviceLocation();
   const live = useLocationSharing();
   const shared = useSharedLocations();
@@ -90,7 +90,7 @@ export default function PeopleMapInner({ people, territories }: { people: MapPer
       </section>
       <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
         <MapContainer center={center} zoom={mappedPeople.length || territories.length ? 13 : 6} scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
-          <FitPeople people={mappedPeople} territories={territories} />
+          <FitPeople people={mappedPeople} territories={territories} focusPeople={focusPeople} />
           <DeviceLocationLayer device={device} />
           <SharedLocationMarkers locations={shared.locations} ownId={device.profile?.id} />
           <TileLayer

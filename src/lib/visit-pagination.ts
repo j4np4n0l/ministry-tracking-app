@@ -1,1 +1,1 @@
-export const VISITS_PER_PAGE = 50;
+export const VISITS_PER_PAGE = 15;

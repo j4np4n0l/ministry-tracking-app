@@ -12,6 +12,6 @@ const PeopleMapInner = dynamic(() => import("./people-map-inner"), {
   ),
 });
 
-export default function PeopleMap({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
-  return <PeopleMapInner people={people} territories={territories} />;
+export default function PeopleMap({ people, territories, focusPeople = false }: { people: MapPerson[]; territories: MapTerritory[]; focusPeople?: boolean }) {
+  return <PeopleMapInner people={people} territories={territories} focusPeople={focusPeople} />;
 }
