@@ -6,7 +6,7 @@ import { useLocationSharing } from "@/components/location-sharing-provider";
 import Link from "next/link";
 import { useEffect, useMemo, useReducer } from "react";
 import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
-import { getFollowUpStatus, followUpColorHex } from "@/lib/follow-up-status";
+import { getFollowUpStatus, followUpColorHex, type FollowUpColor } from "@/lib/follow-up-status";
 import { findTerritoryForPoint, getBoundaryPolygons } from "@/lib/territory-geometry";
 
 export type MapPerson = {
@@ -40,7 +40,7 @@ function FitPeople({ people, territories, focusPeople }: { people: MapPerson[]; 
     if (boundsPoints.length === 1) {
       map.setView(boundsPoints[0], 15);
     } else if (boundsPoints.length > 1) {
-      map.fitBounds(boundsPoints, { padding: [32, 32], maxZoom: 15 });
+      map.fitBounds(boundsPoints, { padding: [32, 32], maxZoom: focusPeople ? 15 : 13 });
     }
   }, [map, people, territories, focusPeople]);
 
@@ -56,6 +56,15 @@ const legend = [
   ["gray", "Not Interested"],
 ] as const;
 
+const CLUSTER_MAX_ZOOM = 13;
+const colorTieOrder: FollowUpColor[] = ["red", "orange", "yellow", "green", "blue", "gray"];
+
+function dominantPinColor(people: MapPerson[]): FollowUpColor {
+  const counts: Record<FollowUpColor, number> = { blue: 0, green: 0, yellow: 0, orange: 0, red: 0, gray: 0 };
+  for (const person of people) counts[getFollowUpStatus(person).color]++;
+  return colorTieOrder.reduce((best, color) => counts[color] > counts[best] ? color : best);
+}
+
 function PeopleMarkers({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
   const map = useMapEvents({});
   const [, updateViewport] = useReducer((n: number) => n + 1, 0);
@@ -63,10 +72,19 @@ function PeopleMarkers({ people, territories }: { people: MapPerson[]; territori
   const zoom = map.getZoom();
   const bounds = map.getBounds().pad(0.15);
   const groups = new Map<string, MapPerson[]>();
+  const coincident = new Map<string, MapPerson[]>();
   for (const person of people) {
     if (person.latitude === null || person.longitude === null || !bounds.contains([person.latitude, person.longitude])) continue;
     const point = map.project([person.latitude, person.longitude], zoom);
-    const key = `${Math.floor(point.x / 48)}:${Math.floor(point.y / 48)}`;
+    if (zoom > CLUSTER_MAX_ZOOM) {
+      const locationKey = `${person.latitude}:${person.longitude}`;
+      const sameLocation = coincident.get(locationKey) ?? [];
+      sameLocation.push(person);
+      coincident.set(locationKey, sameLocation);
+    }
+    const key = zoom <= CLUSTER_MAX_ZOOM
+      ? `${Math.floor(point.x / 48)}:${Math.floor(point.y / 48)}`
+      : person.id;
     const group = groups.get(key);
     if (group) group.push(person); else groups.set(key, [person]);
   }
@@ -79,7 +97,7 @@ function PeopleMarkers({ people, territories }: { people: MapPerson[]; territori
         group.reduce((sum, p) => sum + p.longitude!, 0) / group.length,
       ];
       return <CircleMarker key={`cluster-${key}`} center={center} radius={Math.min(22, 13 + Math.log2(group.length) * 2)}
-        pathOptions={{ color: "white", weight: 2, fillColor: "#4f46e5", fillOpacity: 0.95 }}>
+        pathOptions={{ color: "white", weight: 2, fillColor: followUpColorHex[dominantPinColor(group)], fillOpacity: 0.95 }}>
         <Tooltip permanent direction="center" className="people-cluster-count">{group.length}</Tooltip>
         <Popup>
           <div className="space-y-2">
@@ -93,7 +111,17 @@ function PeopleMarkers({ people, territories }: { people: MapPerson[]; territori
     const color = followUpColorHex[status.color];
     const linkedTerritory = (person.territory_id ? territoryById.get(person.territory_id) : null)
       ?? findTerritoryForPoint(territories, person.latitude!, person.longitude!);
-    return <CircleMarker key={person.id} center={[person.latitude!, person.longitude!]} radius={9}
+    const sameLocation = coincident.get(`${person.latitude}:${person.longitude}`);
+    let markerCenter: [number, number] = [person.latitude!, person.longitude!];
+    if (sameLocation && sameLocation.length > 1) {
+      const index = sameLocation.findIndex((p) => p.id === person.id);
+      const angle = (index / sameLocation.length) * Math.PI * 2;
+      const radius = Math.max(13, sameLocation.length * 4);
+      const point = map.project(markerCenter, zoom);
+      const position = map.unproject([point.x + Math.cos(angle) * radius, point.y + Math.sin(angle) * radius], zoom);
+      markerCenter = [position.lat, position.lng];
+    }
+    return <CircleMarker key={person.id} center={markerCenter} radius={9}
       pathOptions={{ color: "white", weight: 2, fillColor: color, fillOpacity: 0.95 }}>
       <Popup><div className="min-w-40 space-y-1">
         <Link href={`/contacts/${person.id}`} className="font-semibold text-blue-700 hover:underline">{person.contact_name}</Link>
