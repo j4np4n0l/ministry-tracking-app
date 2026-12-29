@@ -18,7 +18,7 @@ export default function OnlineUsers() {
       const { data, error } = await client.rpc("online_users");
       if (!active) return;
       setLoading(false);
-      setError(error ? "Could not load online users. Check the presence database migration." : "");
+      setError(error ? `Could not load online users (${error.code || "Database Error"}): ${error.message}` : "");
       if (!error) setUsers(data ?? []);
     }
     void refresh();
