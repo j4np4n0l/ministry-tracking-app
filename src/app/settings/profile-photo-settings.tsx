@@ -1,4 +1,6 @@
 "use client";
+
+import CameraPhotoButton from "@/components/camera-photo-button";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ProfileAvatar from "@/components/profile-avatar";
@@ -46,6 +48,7 @@ export default function ProfilePhotoSettings({ id, name, initialPath }: { id: st
     <div className="space-y-2">
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void change(file); }} />
       <div className="flex flex-wrap gap-2">
+        <CameraPhotoButton disabled={busy} onPhoto={(file) => void change(file)} />
         <button type="button" disabled={busy} onClick={() => input.current?.click()} className="rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : path ? "Replace photo" : "Add profile photo"}</button>
         {path && <button type="button" disabled={busy} onClick={() => setConfirmRemove(true)} className="rounded-xl border border-red-300 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:text-red-400">Remove Photo</button>}
       </div>

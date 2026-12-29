@@ -1,5 +1,7 @@
 "use client";
 
+import CameraPhotoButton from "@/components/camera-photo-button";
+
 import AgeRangeSelect from "@/components/age-range-select";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -131,6 +133,20 @@ export default function AddContactDialog({ publishers }: Props) {
 
   function updateField(field: keyof ReturnType<typeof createInitialForm>, value: string | boolean) {
     setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function selectPhoto(selected: File) {
+    setError("");
+    try {
+      const compressed = await compressPhoto(selected);
+      setPhoto(compressed);
+      setPhotoPreview(URL.createObjectURL(compressed));
+    } catch (error) {
+      setPhoto(null);
+      setPhotoPreview("");
+      setError(error instanceof Error ? error.message : "Unable to compress this photo.");
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
   }
 
   function resetPhoto() {
@@ -373,31 +389,13 @@ export default function AddContactDialog({ publishers }: Props) {
                       </span>
                     </button>
                   )}
+                  <div className="mt-2"><CameraPhotoButton onPhoto={(file) => void selectPhoto(file)} /></div>
                   <input
                     ref={photoInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    onChange={async (event) => {
-                      const selected = event.target.files?.[0];
-                      if (!selected) return;
-
-                      setError("");
-                      try {
-                        const compressed = await compressPhoto(selected);
-                        setPhoto(compressed);
-                        setPhotoPreview(URL.createObjectURL(compressed));
-                      } catch (compressionError) {
-                        setPhoto(null);
-                        setPhotoPreview("");
-                        setError(
-                          compressionError instanceof Error
-                            ? compressionError.message
-                            : "Unable to compress this photo."
-                        );
-                        event.target.value = "";
-                      }
-                    }}
+                    onChange={(event) => { const file = event.target.files?.[0]; if (file) void selectPhoto(file); }}
                   />
                 </div>
               </div>

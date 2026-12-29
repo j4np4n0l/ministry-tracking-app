@@ -1,4 +1,6 @@
 "use client";
+
+import CameraPhotoButton from "@/components/camera-photo-button";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -38,6 +40,7 @@ export default function CongregationPhotoSettings({ initialPath }: { initialPath
       {path && <Image src={`/api/congregation-icon?v=${encodeURIComponent(path)}`} alt="Congregation logo" width={64} height={64} unoptimized className="h-14 w-14 rounded-xl border border-slate-200 object-contain dark:border-slate-700" />}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void change(file); }} />
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className="rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : path ? "Replace photo" : "Add photo"}</button>
+      <CameraPhotoButton disabled={busy} onPhoto={(file) => void change(file)} />
       {path && <button type="button" disabled={busy} onClick={() => setConfirmRemove(true)} className="rounded-xl border border-red-300 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:text-red-400">Remove Photo</button>}
     </div>
     <p className="mt-2 text-xs text-slate-500">JPEG, PNG or WebP · up to 5 MB · compressed automatically</p>

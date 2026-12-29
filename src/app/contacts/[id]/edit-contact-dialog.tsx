@@ -1,5 +1,7 @@
 "use client";
 
+import CameraPhotoButton from "@/components/camera-photo-button";
+
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, LoaderCircle, MapPin, Pencil, X } from "lucide-react";
@@ -91,6 +93,19 @@ export default function EditContactDialog({ contact, publishers, currentPhotoUrl
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState(currentPhotoUrl ?? "");
   const photoInputRef = useRef<HTMLInputElement>(null);
+  async function selectPhoto(selected: File) {
+    setError("");
+    try {
+      const compressed = await compressPhoto(selected);
+      setPhoto(compressed);
+      setPhotoPreview(URL.createObjectURL(compressed));
+    } catch (error) {
+      setPhoto(null);
+      setPhotoPreview(currentPhotoUrl ?? "");
+      setError(error instanceof Error ? error.message : "Unable to compress this photo.");
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  }
 
   function updateField(field: keyof typeof form, value: string | boolean) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -212,7 +227,8 @@ export default function EditContactDialog({ contact, publishers, currentPhotoUrl
                 <div><label className="mb-2 block text-sm font-medium">House / Landmark Photo</label><p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Choose a new photo to replace the current reference photo. Images are compressed to WebP.</p>
                   {photoPreview ? <div className="space-y-2"><img src={photoPreview} alt="House or landmark preview" className="h-48 w-full rounded-xl border border-slate-200 object-cover dark:border-slate-700" />{photo && <p className="text-xs text-slate-500">Compressed WebP · {(photo.size / 1024).toFixed(0)} KB</p>}</div> : <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500 dark:border-slate-700">No photo selected</div>}
                   <button type="button" onClick={() => photoInputRef.current?.click()} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium hover:border-accent dark:border-slate-700"><Camera size={17} /> {photoPreview ? "Choose a different photo" : "Choose house or landmark photo"}</button>
-                  <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={async (event) => { const selected = event.target.files?.[0]; if (!selected) return; setError(""); try { const compressed = await compressPhoto(selected); setPhoto(compressed); setPhotoPreview(URL.createObjectURL(compressed)); } catch (err) { setPhoto(null); setPhotoPreview(currentPhotoUrl ?? ""); setError(err instanceof Error ? err.message : "Unable to compress this photo."); event.target.value = ""; } }} />
+                  <div className="mt-2"><CameraPhotoButton onPhoto={(file) => void selectPhoto(file)} /></div>
+                  <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void selectPhoto(file); }} />
                 </div>
               </div>
 
