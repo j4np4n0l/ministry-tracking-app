@@ -21,7 +21,7 @@ const sections = [
     steps: [
       "Switch between Map and List to find people. Search or filter the list and select a person to see their details and visit history.",
       "Choose Add Person to enter their name and location. Place the pin on the map and complete the available details. Territory links are based on the pin location.",
-      "Use Record Visit from a person's details to add a visit. Follow-up colors indicate regular people (blue), recent Bible studies (green), follow-ups at one or two months (yellow or orange), overdue at three months (red), and Not Interested (gray).",
+      "Use Record Visit from a person's details to add a visit. Under two months, regular people are blue and Bible studies are green. Any person becomes yellow at two months, orange at six months and red at one year. Not Interested stays gray. Without a visit, the Date Recorded is used.",
     ],
   },
   {
@@ -59,6 +59,7 @@ const sections = [
     action: "Open Personal Planner",
     steps: [
       "Use the calendar to review recorded activities. Add personal notes or reminders to organize your own ministry.",
+      "Follow-Up Notifications lists your assigned People who are yellow, orange or red. Open a name to view the person, mark notifications read, clear them, or disable notifications on this device. Your notification choices are saved for your account on this device.",
       "Personal notes are private to your account. Avoid putting sensitive information in shared visit notes unless it is needed for ministry coordination.",
     ],
   },

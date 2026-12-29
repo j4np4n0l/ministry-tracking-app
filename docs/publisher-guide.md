@@ -13,7 +13,7 @@ Open **User Guide** in the app menu for instructions and links to each feature. 
 1. Open [People](https://ministry-tracking-app.vercel.app/contacts). Switch between Map and List, search for a person, or choose **Add Person** and place their pin.
 2. Open a person's record and choose **Record Visit**. Enter the date, topic and notes, then select the assigned publisher and participating partners.
 3. Use [Visits](https://ministry-tracking-app.vercel.app/visits) to search, review or edit records when your role permits.
-4. Follow-up colors help identify regular people, recent Bible studies and overdue visits. Gray indicates Not Interested.
+4. Under two months, regular people are blue and Bible studies green. Any person is yellow at two months, orange at six months and red at one year. Gray indicates Not Interested. Without a visit, Date Recorded is used.
 
 ## Territories and Planning
 

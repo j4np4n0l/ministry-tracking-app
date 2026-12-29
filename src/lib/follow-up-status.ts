@@ -36,20 +36,20 @@ export function getFollowUpStatus(person: FollowUpPerson): FollowUpStatus {
   }
 
   const referenceDate = person.last_visited ?? person.date_recorded ?? person.created_at;
-  if (isAtLeastMonthsAgo(referenceDate, 3)) {
-    return { color: "red", label: "Overdue: 3+ months", isOverdue: true };
+  if (isAtLeastMonthsAgo(referenceDate, 12)) {
+    return { color: "red", label: "Follow-up: 1+ year", isOverdue: true };
+  }
+
+  if (isAtLeastMonthsAgo(referenceDate, 6)) {
+    return { color: "orange", label: "Follow-up: 6+ months", isOverdue: true };
+  }
+
+  if (isAtLeastMonthsAgo(referenceDate, 2)) {
+    return { color: "yellow", label: "Follow-up: 2+ months", isOverdue: true };
   }
 
   if (!person.bible_study) {
     return { color: "blue", label: "Regular", isOverdue: false };
-  }
-
-  if (isAtLeastMonthsAgo(referenceDate, 2)) {
-    return { color: "orange", label: "Follow-up: 2 months", isOverdue: true };
-  }
-
-  if (isAtLeastMonthsAgo(referenceDate, 1)) {
-    return { color: "yellow", label: "Follow-up: 1 month", isOverdue: true };
   }
 
   return {

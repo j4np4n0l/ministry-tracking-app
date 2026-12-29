@@ -11,12 +11,15 @@ function monthsAgo(months) {
   return new Date(now.getFullYear(), now.getMonth() - months, 1).toISOString().slice(0, 10);
 }
 const person = { bible_study: true, created_at: monthsAgo(0), last_visited: null };
-assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(1) }).color, "yellow");
-assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(2) }).color, "orange");
-assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(3) }).color, "red");
+assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(1) }).color, "green");
+assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(2) }).color, "yellow");
+assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(6) }).color, "orange");
+assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(12) }).color, "red");
 assert.equal(getFollowUpStatus({ ...person, bible_study: false, date_recorded: monthsAgo(1) }).color, "blue");
-assert.equal(getFollowUpStatus({ ...person, bible_study: false, date_recorded: monthsAgo(3) }).color, "red");
+assert.equal(getFollowUpStatus({ ...person, bible_study: false, date_recorded: monthsAgo(2) }).color, "yellow");
+assert.equal(getFollowUpStatus({ ...person, bible_study: false, date_recorded: monthsAgo(6) }).color, "orange");
+assert.equal(getFollowUpStatus({ ...person, bible_study: false, date_recorded: monthsAgo(12) }).color, "red");
 assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(3), last_visited: monthsAgo(0) }).color, "green");
 assert.equal(getFollowUpStatus({ ...person, date_recorded: monthsAgo(3), interest_status: "not_interested" }).color, "gray");
-assert.equal(getFollowUpStatus({ ...person, created_at: monthsAgo(2) }).color, "orange");
+assert.equal(getFollowUpStatus({ ...person, created_at: monthsAgo(2) }).color, "yellow");
 console.log("Follow-up status checks passed.");
