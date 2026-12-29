@@ -4,8 +4,8 @@ import { DeviceLocationLayer, useDeviceLocation } from "@/components/maps/device
 import { SharedLocationMarkers, useSharedLocations } from "@/components/maps/live-location-sharing";
 import { useLocationSharing } from "@/components/location-sharing-provider";
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
-import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { useEffect, useMemo, useReducer } from "react";
+import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { getFollowUpStatus, followUpColorHex } from "@/lib/follow-up-status";
 import { findTerritoryForPoint, getBoundaryPolygons } from "@/lib/territory-geometry";
 
@@ -56,6 +56,55 @@ const legend = [
   ["gray", "Not Interested"],
 ] as const;
 
+function PeopleMarkers({ people, territories }: { people: MapPerson[]; territories: MapTerritory[] }) {
+  const map = useMapEvents({});
+  const [, updateViewport] = useReducer((n: number) => n + 1, 0);
+  useMapEvents({ moveend: updateViewport, zoomend: updateViewport });
+  const zoom = map.getZoom();
+  const bounds = map.getBounds().pad(0.15);
+  const groups = new Map<string, MapPerson[]>();
+  for (const person of people) {
+    if (person.latitude === null || person.longitude === null || !bounds.contains([person.latitude, person.longitude])) continue;
+    const point = map.project([person.latitude, person.longitude], zoom);
+    const key = `${Math.floor(point.x / 48)}:${Math.floor(point.y / 48)}`;
+    const group = groups.get(key);
+    if (group) group.push(person); else groups.set(key, [person]);
+  }
+  const territoryById = new Map(territories.map((territory) => [territory.id, territory]));
+  return <>{Array.from(groups.entries()).map(([key, group]) => {
+    const person = group[0];
+    if (group.length > 1) {
+      const center: [number, number] = [
+        group.reduce((sum, p) => sum + p.latitude!, 0) / group.length,
+        group.reduce((sum, p) => sum + p.longitude!, 0) / group.length,
+      ];
+      return <CircleMarker key={`cluster-${key}`} center={center} radius={Math.min(22, 13 + Math.log2(group.length) * 2)}
+        pathOptions={{ color: "white", weight: 2, fillColor: "#4f46e5", fillOpacity: 0.95 }}>
+        <Tooltip permanent direction="center" className="people-cluster-count">{group.length}</Tooltip>
+        <Popup>
+          <div className="space-y-2">
+            {zoom < 18 && <button type="button" className="font-semibold text-blue-700" onClick={() => map.setView(center, Math.min(18, zoom + 2))}>Zoom In</button>}
+            <ul className="max-h-40 space-y-1 overflow-y-auto">{group.map((p) => <li key={p.id}><Link href={`/contacts/${p.id}`} className="text-blue-700 hover:underline">{p.contact_name}</Link></li>)}</ul>
+          </div>
+        </Popup>
+      </CircleMarker>;
+    }
+    const status = getFollowUpStatus(person);
+    const color = followUpColorHex[status.color];
+    const linkedTerritory = (person.territory_id ? territoryById.get(person.territory_id) : null)
+      ?? findTerritoryForPoint(territories, person.latitude!, person.longitude!);
+    return <CircleMarker key={person.id} center={[person.latitude!, person.longitude!]} radius={9}
+      pathOptions={{ color: "white", weight: 2, fillColor: color, fillOpacity: 0.95 }}>
+      <Popup><div className="min-w-40 space-y-1">
+        <Link href={`/contacts/${person.id}`} className="font-semibold text-blue-700 hover:underline">{person.contact_name}</Link>
+        {person.city && <p className="text-xs text-slate-500">{person.city}</p>}
+        {linkedTerritory && <p className="text-xs text-slate-500">Territory: {linkedTerritory.name}</p>}
+        <p className="text-xs font-medium" style={{ color }}>{status.label}</p>
+      </div></Popup>
+    </CircleMarker>;
+  })}</>;
+}
+
 export default function PeopleMapInner({ people, territories, focusPeople = false }: { people: MapPerson[]; territories: MapTerritory[]; focusPeople?: boolean }) {
   const device = useDeviceLocation();
   const live = useLocationSharing();
@@ -67,7 +116,9 @@ export default function PeopleMapInner({ people, territories, focusPeople = fals
   const center: [number, number] = mappedPeople.length
     ? [mappedPeople[0].latitude!, mappedPeople[0].longitude!]
     : firstBoundaryPoint ?? [12.8797, 121.774];
-  const territoryById = new Map(territories.map((territory) => [territory.id, territory]));
+  const polygons = useMemo(() => territories.flatMap((territory) =>
+    getBoundaryPolygons(territory.boundary_geojson).map((polygon, index) => ({ territory, polygon, index }))
+  ), [territories]);
 
   return (
     <div className="space-y-4">
@@ -89,7 +140,7 @@ export default function PeopleMapInner({ people, territories, focusPeople = fals
         {(live.error || shared.error || device.error) && <p role="alert" className="mt-2 text-xs text-red-600">{live.error || shared.error || device.error}</p>}
       </section>
       <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
-        <MapContainer center={center} zoom={mappedPeople.length || territories.length ? 13 : 6} scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
+        <MapContainer center={center} zoom={mappedPeople.length || territories.length ? 13 : 6} preferCanvas scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
           <FitPeople people={mappedPeople} territories={territories} focusPeople={focusPeople} />
           <DeviceLocationLayer device={device} />
           <SharedLocationMarkers locations={shared.locations} ownId={device.profile?.id} />
@@ -97,36 +148,12 @@ export default function PeopleMapInner({ people, territories, focusPeople = fals
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          {territories.flatMap((territory) => getBoundaryPolygons(territory.boundary_geojson).map((polygon, index) => (
+          {polygons.map(({ territory, polygon, index }) => (
             <Polygon key={`${territory.id}-${index}`} positions={polygon} pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.08, weight: 2 }}>
               <Tooltip sticky>{territory.name}</Tooltip>
             </Polygon>
-          )))}
-          {mappedPeople.map((person) => {
-            const status = getFollowUpStatus(person);
-            const color = followUpColorHex[status.color];
-            const linkedTerritory = (person.territory_id ? territoryById.get(person.territory_id) : null)
-              ?? findTerritoryForPoint(territories, person.latitude!, person.longitude!);
-            return (
-              <CircleMarker
-                key={person.id}
-                center={[person.latitude!, person.longitude!]}
-                radius={9}
-                pathOptions={{ color: "white", weight: 2, fillColor: color, fillOpacity: 0.95 }}
-              >
-                <Popup>
-                  <div className="min-w-40 space-y-1">
-                    <Link href={`/contacts/${person.id}`} className="font-semibold text-blue-700 hover:underline">
-                      {person.contact_name}
-                    </Link>
-                    {person.city && <p className="text-xs text-slate-500">{person.city}</p>}
-                    {linkedTerritory && <p className="text-xs text-slate-500">Territory: {linkedTerritory.name}</p>}
-                    <p className="text-xs font-medium" style={{ color }}>{status.label}</p>
-                  </div>
-                </Popup>
-              </CircleMarker>
-            );
-          })}
+          ))}
+          <PeopleMarkers people={mappedPeople} territories={territories} />
         </MapContainer>
       </div>
       {mappedPeople.length === 0 && territories.length === 0 && (

@@ -110,7 +110,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
         ].some((value) => value?.toLowerCase().includes(query));
 
       const matchesCity =
-        selectedCity === "all" || contact.city === selectedCity;
+        viewMode === "map" || selectedCity === "all" || contact.city === selectedCity;
 
       const matchesStudy =
         studyFilter === "all" ||
@@ -125,7 +125,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
 
       return matchesSearch && matchesCity && matchesStudy && matchesFollowUp;
     });
-  }, [newestFirstContacts, search, selectedCity, studyFilter, followUpFilter]);
+  }, [newestFirstContacts, search, selectedCity, studyFilter, followUpFilter, viewMode]);
 
   const followUpCount = contacts.filter((contact) => getFollowUpStatus(contact).isOverdue).length;
   const pagination = usePagination(filteredContacts, 20, JSON.stringify([search, selectedCity, studyFilter, followUpFilter]));
@@ -239,7 +239,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
             />
           </div>
 
-          <select
+          {viewMode === "list" && <select
             value={selectedCity}
             onChange={(event) => setSelectedCity(event.target.value)}
             className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
@@ -248,16 +248,16 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
             {cities.map((city) => (
               <option key={city} value={city}>{city}</option>
             ))}
-          </select>
+          </select>}
 
           <select
             value={studyFilter}
             onChange={(event) => setStudyFilter(event.target.value)}
             className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
           >
-            <option value="all">All Bible study statuses</option>
-            <option value="yes">Bible study</option>
-            <option value="no">No Bible study</option>
+            <option value="all">All Bible Study Statuses</option>
+            <option value="yes">Bible Study</option>
+            <option value="no">Return Visit</option>
           </select>
 
           <select
@@ -276,7 +276,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           <span>
             Showing {filteredContacts.length.toLocaleString()} of {contacts.length.toLocaleString()} people · Newest Recorded First
           </span>
-          {(search || selectedCity !== "all" || studyFilter !== "all" || followUpFilter !== "all") && (
+          {(search || (viewMode === "list" && selectedCity !== "all") || studyFilter !== "all" || followUpFilter !== "all") && (
             <button
               onClick={() => {
                 setSearch("");
@@ -300,7 +300,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
                   <th className="px-5 py-4 font-semibold">Person</th>
                   <th className="px-5 py-4 font-semibold">Location</th>
                   <th className="px-5 py-4 font-semibold">Publisher</th>
-                  <th className="px-5 py-4 font-semibold">Bible study</th>
+                  <th className="px-5 py-4 font-semibold">Bible Study</th>
                   <th className="px-5 py-4 font-semibold">Last visited</th>
                   <th className="px-5 py-4 font-semibold">Status</th>
                 </tr>
@@ -373,7 +373,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
                     ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                     : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                 }`}>
-                  {contact.bible_study ? "Bible study" : "No study"}
+                  {contact.bible_study ? "Bible Study" : "Return Visit"}
                 </span>
               </div>
               <div className="mt-4 space-y-2 text-sm text-slate-500 dark:text-slate-400">
