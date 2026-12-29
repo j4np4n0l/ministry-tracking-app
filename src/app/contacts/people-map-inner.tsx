@@ -58,9 +58,32 @@ const legend = [
 
 const colorTieOrder: FollowUpColor[] = ["red", "orange", "yellow", "green", "blue", "gray"];
 
+const territoryLookupCache = new WeakMap<MapTerritory[], Map<string, MapTerritory | null>>();
+const pinStatusCache = new WeakMap<MapPerson, { day: string; status: ReturnType<typeof getFollowUpStatus> }>();
+
+function cachedPinStatus(person: MapPerson) {
+  const day = new Date().toDateString();
+  const cached = pinStatusCache.get(person);
+  if (cached?.day === day) return cached.status;
+  const status = getFollowUpStatus(person);
+  pinStatusCache.set(person, { day, status });
+  return status;
+}
+
+function cachedTerritory(territories: MapTerritory[], latitude: number, longitude: number) {
+  let locations = territoryLookupCache.get(territories);
+  if (!locations) {
+    locations = new Map();
+    territoryLookupCache.set(territories, locations);
+  }
+  const key = `${latitude}:${longitude}`;
+  if (!locations.has(key)) locations.set(key, findTerritoryForPoint(territories, latitude, longitude));
+  return locations.get(key) ?? null;
+}
+
 function dominantPinColor(people: MapPerson[]): FollowUpColor {
   const counts: Record<FollowUpColor, number> = { blue: 0, green: 0, yellow: 0, orange: 0, red: 0, gray: 0 };
-  for (const person of people) counts[getFollowUpStatus(person).color]++;
+  for (const person of people) counts[cachedPinStatus(person).color]++;
   return colorTieOrder.reduce((best, color) => counts[color] > counts[best] ? color : best);
 }
 
@@ -124,10 +147,10 @@ function PeopleMarkers({ people, territories, tilesReady }: { people: MapPerson[
       </CircleMarker>];
     }
     return group.map((person) => {
-    const status = getFollowUpStatus(person);
+    const status = cachedPinStatus(person);
     const color = followUpColorHex[status.color];
     const linkedTerritory = (person.territory_id ? territoryById.get(person.territory_id) : null)
-      ?? findTerritoryForPoint(territories, person.latitude!, person.longitude!);
+      ?? cachedTerritory(territories, person.latitude!, person.longitude!);
     return <CircleMarker key={person.id} center={[person.latitude!, person.longitude!]} radius={9}
       pathOptions={{ color: "white", weight: 2, fillColor: color, fillOpacity: 0.95 }}>
       <Popup><div className="min-w-40 space-y-1">
