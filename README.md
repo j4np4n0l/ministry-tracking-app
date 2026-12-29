@@ -6,6 +6,8 @@ This is an independently developed tool. Each congregation manages its own insta
 
 ## Features
 
+Publishers can open **User Guide** from the app menu for step-by-step instructions. See the [publisher quick start](docs/publisher-guide.md).
+
 - **People and visits** — manage records, visit history, follow-ups, partners and map locations.
 - **Territories** — manage boundaries, import KML/KMZ files, assign groups and record work.
 - **Publishers and groups** — manage accounts, roles, group assignments and permissions.

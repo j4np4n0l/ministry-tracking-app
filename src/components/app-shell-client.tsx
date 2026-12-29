@@ -23,6 +23,7 @@ import {
   Menu,
   X,
   CircleUserRound,
+  BookOpen,
 } from "lucide-react";
 import NotificationBell from "@/components/notification-bell";
 import ProfileAvatar from "@/components/profile-avatar";
@@ -40,6 +41,7 @@ const navigation = [
   { name: "Activity", href: "/activity", icon: ScrollText },
   { name: "Personal Planner", href: "/planner", icon: NotebookPen },
   { name: "Feedback", href: "/feedback", icon: MessageSquarePlus },
+  { name: "User Guide", href: "/guide", icon: BookOpen },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 
