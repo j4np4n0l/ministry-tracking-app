@@ -7,7 +7,7 @@ import { followUpColorClasses, getFollowUpStatus } from "@/lib/follow-up-status"
 import ReportActions from "./report-actions";
 import ReportDatePicker from "./report-date-picker";
 
-type Person = { id: string; contact_name: string; city: string | null; bible_study: boolean; interest_status: string | null; created_at: string; is_archived: boolean; assigned_publisher_id: string | null; territory_id: string | null };
+type Person = { id: string; contact_name: string; city: string | null; bible_study: boolean; interest_status: string | null; created_at: string; date_recorded: string | null; is_archived: boolean; assigned_publisher_id: string | null; territory_id: string | null };
 type Visit = { id: string; contact_id: string; date_visited: string; created_by: string | null };
 type Participant = { id: string; visit_id: string; publisher_id: string | null };
 type Publisher = { id: string; full_name: string; is_active: boolean };
@@ -81,7 +81,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   let loadError = false;
   try {
     const [people, visits, participants, publishers, territories, history, cities] = await Promise.all([
-      readRows<Person>((a, b) => supabase.from("contacts").select("id, contact_name, city, bible_study, interest_status, created_at, is_archived, assigned_publisher_id, territory_id").order("id").range(a, b)),
+      readRows<Person>((a, b) => supabase.from("contacts").select("id, contact_name, city, bible_study, interest_status, created_at, date_recorded, is_archived, assigned_publisher_id, territory_id").order("id").range(a, b)),
       readRows<Visit>((a, b) => supabase.from("visits").select("id, contact_id, date_visited, created_by").order("id").range(a, b)),
       readRows<Participant>((a, b) => supabase.from("visit_participants").select("id, visit_id, publisher_id").order("id").range(a, b)),
       readRows<Publisher>((a, b) => supabase.from("profiles").select("id, full_name, is_active").neq("role", "circuit_overseer").order("id").range(a, b)),

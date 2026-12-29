@@ -165,6 +165,7 @@ export default async function PersonDetailsPage({ params }: PageProps) {
     bible_study: person.bible_study,
     interest_status: person.interest_status,
     created_at: person.created_at,
+    date_recorded: person.date_recorded,
     last_visited: lastVisited,
   });
   const addressLine =

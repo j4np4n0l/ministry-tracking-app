@@ -50,8 +50,8 @@ type Props = {
   }[];
 };
 
-function formatLastVisited(date: string | null) {
-  if (!date) return "Never visited";
+function formatLastVisited(date: string | null, recorded?: string | null) {
+  if (!date) return recorded ? `Never visited · Recorded ${new Date(`${recorded.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "Never visited";
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
@@ -334,7 +334,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
                       </span>
                     </td>
                     <td className="px-5 py-4">
-                      {formatLastVisited(contact.last_visited)}
+                      {formatLastVisited(contact.last_visited, contact.date_recorded)}
                     </td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-3 py-1 text-xs font-semibold ${followUpColorClasses[status.color]}`}>{status.label}</span>
@@ -389,7 +389,7 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
                 <div className="flex items-center gap-2">
                   <CalendarDays size={16} className="shrink-0" />
                   <span>
-                    {formatLastVisited(contact.last_visited)}
+                    {formatLastVisited(contact.last_visited, contact.date_recorded)}
                   </span>
                 </div>
                 <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ${followUpColorClasses[status.color]}`}>

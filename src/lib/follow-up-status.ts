@@ -10,6 +10,7 @@ export type FollowUpPerson = {
   bible_study: boolean;
   interest_status?: string | null;
   created_at: string;
+  date_recorded?: string | null;
   last_visited: string | null;
 };
 
@@ -34,7 +35,7 @@ export function getFollowUpStatus(person: FollowUpPerson): FollowUpStatus {
     return { color: "gray", label: "Not Interested", isOverdue: false };
   }
 
-  const referenceDate = person.last_visited ?? person.created_at;
+  const referenceDate = person.last_visited ?? person.date_recorded ?? person.created_at;
   if (isAtLeastMonthsAgo(referenceDate, 3)) {
     return { color: "red", label: "Overdue: 3+ months", isOverdue: true };
   }

@@ -18,6 +18,7 @@ export type MapPerson = {
   bible_study: boolean;
   interest_status: string | null;
   created_at: string;
+  date_recorded?: string | null;
   last_visited: string | null;
   territory_id: string | null;
 };

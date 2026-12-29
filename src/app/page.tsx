@@ -77,7 +77,7 @@ export default async function Home() {
       .limit(5),
     supabase
       .from("contacts")
-      .select("id, bible_study, interest_status, created_at")
+      .select("id, bible_study, interest_status, created_at, date_recorded")
       .eq("is_archived", false),
     supabase
       .from("visits")
