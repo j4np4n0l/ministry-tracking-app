@@ -139,10 +139,7 @@ export default async function PersonDetailsPage({ params }: PageProps) {
 
   let photoUrl: string | null = null;
   if (person.image_path) {
-    const { data: signedPhoto } = await supabase.storage
-      .from("contact-photos")
-      .createSignedUrl(person.image_path, 60 * 60);
-    photoUrl = signedPhoto?.signedUrl ?? null;
+    photoUrl = `/api/person-photo/${person.id}?v=${encodeURIComponent(person.image_path)}`;
   }
 
   const hasCoordinates =

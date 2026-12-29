@@ -15,6 +15,7 @@ import Link from "next/link";
 import FontCustomizer from "./font-customizer";
 import { isFontChoice } from "@/lib/font-options";
 import BackupWorkspace from "./backup-workspace";
+import ClearCacheSettings from "./clear-cache-settings";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -111,6 +112,8 @@ export default async function SettingsPage() {
           <p className="mt-1 text-sm text-slate-500">Request a Feature, Report a Bug, or Check Your Submissions.</p>
           <Link href="/feedback" className="mt-3 inline-block rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white">Open Feedback</Link>
         </section>
+
+        <ClearCacheSettings />
 
         <div className="border-t border-slate-200 pt-6 dark:border-slate-800">
           <h2 className="mb-4 text-base font-semibold">

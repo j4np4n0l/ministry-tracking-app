@@ -22,7 +22,7 @@ async function access() {
   return { user, admin };
 }
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   const auth = await access();
   if ("error" in auth) return auth.error;
   const { id } = await params;
@@ -30,11 +30,14 @@ export async function GET(_request: Request, { params }: Context) {
   if (auth.user.id === id) await cleanupProfilePhotos(auth.admin, id);
   const { data } = await auth.admin.from("profiles").select("photo_path").eq("id", id).eq("is_active", true).maybeSingle();
   if (!data?.photo_path) return new NextResponse(null, { status: 404, headers: noStore });
-  const { data: signed, error } = await auth.admin.storage.from(bucket).createSignedUrl(data.photo_path, 60);
-  if (error || !signed) return new NextResponse(null, { status: 404, headers: noStore });
-  const response = NextResponse.redirect(signed.signedUrl);
-  response.headers.set("Cache-Control", "no-store");
-  return response;
+  const version = new URL(request.url).searchParams.get("v");
+  if (version && version !== data.photo_path) return new NextResponse(null, { status: 404, headers: noStore });
+  const { data: photo, error } = await auth.admin.storage.from(bucket).download(data.photo_path);
+  if (error || !photo) return new NextResponse(null, { status: 404, headers: noStore });
+  return new Response(await photo.arrayBuffer(), { headers: {
+    "Content-Type": photo.type || "image/webp",
+    "Cache-Control": version ? "private, max-age=31536000, immutable" : "private, no-store",
+  } });
 }
 
 export async function POST(request: Request, { params }: Context) {

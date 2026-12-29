@@ -24,6 +24,9 @@ export default function LogoutButton() {
       return;
     }
 
+    // Remove this site's cached private photos on shared devices where supported.
+    try { await fetch("/api/clear-cache", { method: "POST", cache: "no-store" }); } catch { /* Sign-out still completes. */ }
+
     router.replace("/login");
     router.refresh();
   }

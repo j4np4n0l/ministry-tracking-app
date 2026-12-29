@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   try { bytes = await compressCongregationPhoto(Buffer.from(await file.arrayBuffer())); }
   catch { return NextResponse.json({ error: "Invalid image or image exceeds 40 megapixels." }, { status: 400 }); }
   const path = `logos/v1-${randomUUID()}.webp`;
-  const { error: uploadError } = await auth.admin.storage.from("congregation-photos").upload(path, bytes, { contentType: "image/webp" });
+  const { error: uploadError } = await auth.admin.storage.from("congregation-photos").upload(path, bytes, { contentType: "image/webp", cacheControl: "31536000" });
   if (uploadError) return NextResponse.json({ error: "Could not upload the photo. Check the database migration." }, { status: 500 });
   const { error } = await auth.supabase.rpc("set_congregation_photo", { p_path: path });
   if (error) {

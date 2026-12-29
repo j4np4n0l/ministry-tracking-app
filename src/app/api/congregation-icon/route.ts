@@ -5,7 +5,10 @@ import { congregationPhotoAdmin } from "@/lib/congregation-photo-storage";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const version = params.get("v");
+  const size = params.get("size") === "logo" ? 256 : 64;
   const admin = congregationPhotoAdmin();
   if (admin) {
     const { data, error } = await admin.from("congregation_settings").select("photo_path").eq("id", 1).maybeSingle();
@@ -14,8 +17,8 @@ export async function GET() {
       const { data: photo } = await admin.storage.from("congregation-photos").download(data.photo_path);
       if (photo) {
         try {
-          const png = await sharp(Buffer.from(await photo.arrayBuffer())).resize(64, 64, { fit: "contain" }).png().toBuffer();
-          return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "no-store" } });
+          const png = await sharp(Buffer.from(await photo.arrayBuffer())).resize(size, size, { fit: "contain" }).png().toBuffer();
+          return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": version === data.photo_path ? "public, max-age=31536000, immutable" : "no-store" } });
         } catch { /* Use the default icon. */ }
       }
     }
