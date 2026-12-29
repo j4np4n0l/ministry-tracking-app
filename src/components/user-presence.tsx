@@ -10,7 +10,7 @@ export default function UserPresence() {
       if (document.visibilityState === "visible") void client.rpc("touch_user_presence");
     };
     touch();
-    const timer = window.setInterval(touch, 45000);
+    const timer = window.setInterval(touch, 60000);
     document.addEventListener("visibilitychange", touch);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", touch); };
   }, []);
