@@ -31,7 +31,7 @@ export default async function SettingsPage() {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("full_name, first_name, last_name, login_name, contact_email, photo_path, group_id, role, is_active, accent_color, theme_preference")
+    .select("full_name, first_name, last_name, login_name, contact_email, photo_path, group_id, role, is_active, accent_color, theme_preference, light_accent_color, dark_accent_color, font_preference")
     .eq("id", user.id)
     .single();
 
@@ -48,21 +48,11 @@ export default async function SettingsPage() {
     );
   }
 
-  const { data: group } = profile.group_id
-    ? await supabase.from("groups").select("name").eq("id", profile.group_id).maybeSingle()
-    : { data: null };
-
-  const { data: themeColors } = await supabase.from("profiles")
-    .select("light_accent_color, dark_accent_color").eq("id", user.id).maybeSingle();
-  const { data: fontProfile } = await supabase.from("profiles")
-    .select("font_preference").eq("id", user.id).maybeSingle();
-  const { data: installationOwner } = profile.role === "admin"
-    ? await supabase.rpc("is_installation_owner", { p_user: user.id })
-    : { data: false };
-
-  const { data: congregation } = profile.role === "admin"
-    ? await supabase.from("congregation_settings").select("congregation_name, photo_path").eq("id", 1).maybeSingle()
-    : { data: null };
+  const [{ data: group }, { data: installationOwner }, { data: congregation }] = await Promise.all([
+    profile.group_id ? supabase.from("groups").select("name").eq("id", profile.group_id).maybeSingle() : Promise.resolve({ data: null }),
+    profile.role === "admin" ? supabase.rpc("is_installation_owner", { p_user: user.id }) : Promise.resolve({ data: false }),
+    profile.role === "admin" ? supabase.from("congregation_settings").select("congregation_name, photo_path").eq("id", 1).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
 
   return (
     <AppShell
@@ -124,11 +114,11 @@ export default async function SettingsPage() {
 
           <ThemeCustomizer
             initialAccentColor={profile.accent_color || "#2563EB"}
-            initialLightAccentColor={themeColors?.light_accent_color}
-            initialDarkAccentColor={themeColors?.dark_accent_color ?? "#7C3AED"}
+            initialLightAccentColor={profile.light_accent_color}
+            initialDarkAccentColor={profile.dark_accent_color ?? "#7C3AED"}
             initialThemeMode={profile.theme_preference || "system"}
           />
-          <div className="mt-6"><FontCustomizer initialFont={isFontChoice(fontProfile?.font_preference) ? fontProfile.font_preference : "geist"} /></div>
+          <div className="mt-6"><FontCustomizer initialFont={isFontChoice(profile.font_preference) ? profile.font_preference : "geist"} /></div>
         </div>
       </div>
     </AppShell>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/app-shell";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
+import { collectPages } from "@/lib/supabase/collect-pages";
 import { getFollowUpStatus } from "@/lib/follow-up-status";
 import { roleLabel } from "@/lib/role-label";
 import { ArrowUpRight, CalendarDays, ClipboardList, TrendingUp, UserRound, Users } from "lucide-react";
@@ -23,6 +24,12 @@ function formatVisitDate(dateString: string) {
     day: "numeric",
     year: "numeric",
   });
+}
+
+function nextMonthStart(month: string) {
+  const next = new Date(`${month}-01T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next.toISOString().slice(0, 10);
 }
 
 export default async function Home() {
@@ -57,53 +64,38 @@ export default async function Home() {
     { count: peopleCount, error: peopleError },
     { count: visitCount, error: visitCountError },
     { count: publisherCount, error: publisherError },
-    { data: activityVisits, error: activityError },
+    activityResults,
     { data: recentVisits, error: recentVisitsError },
     { data: peopleForFollowUp, error: followUpPeopleError },
-    { data: visitsForFollowUp, error: followUpVisitsError },
   ] = await Promise.all([
     supabase.from("contacts").select("*", { count: "exact", head: true }).eq("is_archived", false),
     supabase.from("visits").select("*", { count: "exact", head: true }),
     supabase.from("profiles").select("id", { count: "exact", head: true }).neq("role", "circuit_overseer").eq("is_active", true),
-    supabase
-      .from("visits")
-      .select("date_visited")
-      .gte("date_visited", `${months[0].key}-01`),
+    Promise.all(months.map((month) => supabase.from("visits")
+      .select("id", { count: "exact", head: true })
+      .gte("date_visited", `${month.key}-01`)
+      .lt("date_visited", nextMonthStart(month.key)))),
     supabase
       .from("visits")
       .select("id, date_visited, topic, contacts ( id, contact_name, city )")
       .order("date_visited", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(5),
-    supabase
-      .from("contacts")
-      .select("id, bible_study, interest_status, created_at, date_recorded")
-      .eq("is_archived", false),
-    supabase
-      .from("visits")
-      .select("contact_id, date_visited")
-      .order("date_visited", { ascending: false }),
+    collectPages((from, to) => supabase.from("contacts")
+      .select("id, bible_study, interest_status, created_at, date_recorded, visits(date_visited)")
+      .eq("is_archived", false).order("id")
+      .order("date_visited", { referencedTable: "visits", ascending: false })
+      .limit(1, { referencedTable: "visits" }).range(from, to)),
   ]);
 
-  const latestVisitByPerson = new Map<string, string>();
-  (visitsForFollowUp ?? []).forEach((visit) => {
-    if (!latestVisitByPerson.has(visit.contact_id)) {
-      latestVisitByPerson.set(visit.contact_id, visit.date_visited);
-    }
-  });
   const overdueFollowUpCount = (peopleForFollowUp ?? []).filter((person) =>
     getFollowUpStatus({
       ...person,
-      last_visited: latestVisitByPerson.get(person.id) ?? null,
+      last_visited: person.visits?.[0]?.date_visited ?? null,
     }).isOverdue
   ).length;
 
-  const visitCounts = new Map(months.map((month) => [month.key, 0]));
-  (activityVisits ?? []).forEach((visit) => {
-    const key = visit.date_visited.slice(0, 7);
-    if (visitCounts.has(key)) visitCounts.set(key, (visitCounts.get(key) ?? 0) + 1);
-  });
-  const monthlyActivity = months.map((month) => ({ ...month, count: visitCounts.get(month.key) ?? 0 }));
+  const monthlyActivity = months.map((month, index) => ({ ...month, count: activityResults[index].count ?? 0 }));
   const maxMonthlyVisits = Math.max(...monthlyActivity.map((month) => month.count), 1);
 
   const stats = [
@@ -127,7 +119,7 @@ export default async function Home() {
     },
     {
       label: "Follow-ups Due",
-      value: followUpPeopleError || followUpVisitsError ? "—" : overdueFollowUpCount.toLocaleString(),
+      value: followUpPeopleError ? "—" : overdueFollowUpCount.toLocaleString(),
       icon: CalendarDays,
       description: "Bible studies 1+ month overdue, or anyone 3+ months",
     },
@@ -183,7 +175,7 @@ export default async function Home() {
               </div>
             </div>
 
-            {activityError ? (
+            {activityResults.some((result) => result.error) ? (
               <p className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
                 Visit activity could not be loaded. Please refresh the page.
               </p>
@@ -204,7 +196,7 @@ export default async function Home() {
                     </div>
                   ))}
                 </div>
-                {!activityVisits?.length && (
+                {!monthlyActivity.some((month) => month.count > 0) && (
                   <p className="mt-3 text-center text-sm text-slate-500 dark:text-slate-400">
                     Visits you record will appear here.
                   </p>
