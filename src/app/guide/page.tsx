@@ -20,7 +20,7 @@ const sections = [
     action: "Open People",
     steps: [
       "Switch between Map and List to find people. Search or filter the list and select a person to see their details and visit history.",
-      "People syncs in the background and reuses the recent copy while you navigate. Keep People on This Device is on by default. Turn it off on shared devices. The local copy includes names, addresses and map locations. Log out or clear the app cache to remove it.",
+      "People syncs in the background and reuses the recent copy while you navigate. A recent copy is automatically stored on this device, including names, addresses and map locations. Use a trusted device. Log out or clear the app cache to remove it. Use Refresh People to fetch the latest records.",
       "Choose Add Person to enter their name and location. Place the pin on the map and complete the available details. Territory links are based on the pin location.",
       "Use Record Visit from a person's details to add a visit. Under two months, regular people are blue and Bible studies are green. Any person becomes yellow at two months, orange at six months and red at one year. Not Interested stays gray. Without a visit, the Date Recorded is used.",
     ],

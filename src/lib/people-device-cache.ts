@@ -9,18 +9,6 @@ let generation = 0;
 let revision = 0;
 export function directoryRevision() { return revision; }
 const DB = "jw-people-device-cache-v1";
-const preference = (id: string) => `jw-people-cache-enabled:${id}`;
-
-export function peopleCacheEnabled(id: string) {
-  try { return localStorage.getItem(preference(id)) !== "no"; } catch { return false; }
-}
-
-export function setPeopleCacheEnabled(id: string, enabled: boolean) {
-  try {
-    localStorage.setItem(preference(id), enabled ? "yes" : "no");
-  } catch { /* Storage may be unavailable. */ }
-}
-
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB, 1);
@@ -43,7 +31,6 @@ async function storage<T>(mode: IDBTransactionMode, operation: (store: IDBObject
 export async function readPeopleCache(id: string): Promise<Snapshot | null> {
   const cached = memory.get(id);
   if (cached) return cached;
-  if (!peopleCacheEnabled(id)) return null;
   try {
     const snapshot = await storage("readonly", (store) => store.get(id)) as Snapshot | undefined;
     if (snapshot?.data) { memory.set(id, snapshot); return snapshot; }
@@ -54,9 +41,7 @@ export async function readPeopleCache(id: string): Promise<Snapshot | null> {
 export async function writePeopleCache(id: string, data: PeopleDirectory) {
   const snapshot = { data, savedAt: Date.now() };
   memory.set(id, snapshot);
-  if (peopleCacheEnabled(id)) {
-    try { await storage("readwrite", (store) => store.put(snapshot, id)); } catch { /* Memory remains available. */ }
-  }
+  try { await storage("readwrite", (store) => store.put(snapshot, id)); } catch { /* Memory remains available. */ }
   return snapshot;
 }
 

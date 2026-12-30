@@ -195,7 +195,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </section>
       {loadError ? <p role="alert" className={panel}>Reports could not be loaded. Refresh the page to try again.</p> : <>
         <p className="text-sm text-slate-500 dark:text-slate-400">{formatDate(from)} – {formatDate(to)} · {selectedCity ? cityOptions.get(selectedCity) ?? selectedCity : "All cities"}</p>
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {metrics.map(({ label, value, detail, icon: Icon }) => <article key={label} className={panel}><Icon size={20} className="text-accent" /><p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{label}</p><p className="text-3xl font-bold">{value.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{detail}</p></article>)}
         </section>
         <section className={panel}>

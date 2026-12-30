@@ -206,21 +206,16 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
         </button>
       </section>
 
-      <section className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Choose People view" className="flex items-center gap-2 rounded-2xl border-2 border-accent/35 bg-accent-soft/40 p-2 shadow-sm">
-            <span className="px-1 text-xs font-bold uppercase tracking-wide text-accent">View</span>
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-white p-1 dark:bg-slate-950">
-            <button type="button" onClick={() => setViewMode("list")} aria-label="Show People list" aria-pressed={viewMode === "list"} className={`inline-flex min-w-24 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${viewMode === "list" ? "bg-accent text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
-              <List size={17} /> List View
-            </button>
-            <button type="button" onClick={() => setViewMode("map")} aria-label="Show People map" aria-pressed={viewMode === "map"} className={`inline-flex min-w-24 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${viewMode === "map" ? "bg-accent text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
-              <Map size={17} /> Map View
-            </button>
-            </div>
-          </div>
-          <AddContactDialog publishers={publishers} />
+      <section aria-label="People actions" className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+        <div role="group" aria-label="Choose People view" className="contents">
+          <button type="button" onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"} className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm ${viewMode === "list" ? "border-accent bg-accent text-white" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}>
+            <List size={16} className="shrink-0" /> List View
+          </button>
+          <button type="button" onClick={() => setViewMode("map")} aria-pressed={viewMode === "map"} className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm ${viewMode === "map" ? "border-accent bg-accent text-white" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}>
+            <Map size={16} className="shrink-0" /> Map View
+          </button>
         </div>
+        <div className="[&>button]:w-full [&>button]:gap-1.5 [&>button]:px-1.5 [&>button]:py-2.5 [&>button]:text-xs sm:[&>button]:px-4 sm:[&>button]:text-sm"><AddContactDialog publishers={publishers} /></div>
       </section>
 
       <section className="space-y-4">

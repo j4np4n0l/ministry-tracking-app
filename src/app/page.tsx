@@ -145,18 +145,18 @@ export default async function Home() {
           </p>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           {stats.map((stat) => {
             const Icon = stat.icon;
             return (
-              <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between">
+              <div key={stat.label} className="rounded-2xl border border-slate-200 min-w-0 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
-                  <div className="rounded-xl p-3" style={{ backgroundColor: "color-mix(in srgb, var(--accent-color) 10%, transparent)", color: "var(--accent-color)" }}>
+                  <div className="rounded-xl p-2 sm:p-3" style={{ backgroundColor: "color-mix(in srgb, var(--accent-color) 10%, transparent)", color: "var(--accent-color)" }}>
                     <Icon size={21} />
                   </div>
                 </div>
-                <p className="mt-5 text-3xl font-bold tracking-tight">{stat.value}</p>
+                <p className="mt-2 text-xl font-bold tracking-tight sm:mt-5 sm:text-3xl">{stat.value}</p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{stat.description}</p>
               </div>
             );

@@ -695,7 +695,7 @@ export default function TerritoriesManager({ currentUserId, currentGroupId, role
         ) : <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-700"><MapPin className="mx-auto text-slate-400" /><p className="mt-3 font-medium">No territory selected</p><p className="mt-1 text-sm text-slate-500">Choose a territory from the list or add one.</p></div>}
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {(["available", "assigned", "completed"] as TerritoryStatus[]).map((status) => (
           <button type="button" key={status} onClick={() => { setStatusFilter((current) => current === status ? "all" : status); directoryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} aria-pressed={statusFilter === status} className={`rounded-xl border p-4 text-left dark:border-slate-800 dark:bg-slate-900 ${statusFilter === status ? "border-accent bg-accent-soft" : "border-slate-200 bg-white"}`}>
             <p className="text-sm capitalize text-slate-500 dark:text-slate-400">{status}</p>
