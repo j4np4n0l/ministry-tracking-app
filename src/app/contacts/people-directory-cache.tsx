@@ -9,7 +9,7 @@ export default function PeopleDirectoryCache({ userId }: { userId: string }) {
   const [data, setData] = useState<PeopleDirectory | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
-  const [persist, setPersist] = useState(false);
+  const [persist, setPersist] = useState(true);
   const refresh = useRef<() => void>(() => {});
   const latest = useRef<PeopleDirectory | null>(null);
 
@@ -71,7 +71,7 @@ export default function PeopleDirectoryCache({ userId }: { userId: string }) {
     <label className="flex items-start gap-2 text-sm">
       <input type="checkbox" checked={persist} onChange={(event) => void togglePersistence(event.target.checked)} className="mt-1" />
       <span>Keep People on this device for faster loading
-        <span className="block text-xs text-slate-500 dark:text-slate-400">Use only on a trusted device. Names, addresses and map locations will be stored locally until cleared or signed out.</span>
+        <span className="block text-xs text-slate-500 dark:text-slate-400">On by default for faster loading. Turn off on shared devices. Names, addresses and map locations are stored locally until cleared or signed out.</span>
       </span>
     </label>
     {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}

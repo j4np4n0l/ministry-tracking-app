@@ -12,13 +12,12 @@ const DB = "jw-people-device-cache-v1";
 const preference = (id: string) => `jw-people-cache-enabled:${id}`;
 
 export function peopleCacheEnabled(id: string) {
-  try { return localStorage.getItem(preference(id)) === "yes"; } catch { return false; }
+  try { return localStorage.getItem(preference(id)) !== "no"; } catch { return false; }
 }
 
 export function setPeopleCacheEnabled(id: string, enabled: boolean) {
   try {
-    if (enabled) localStorage.setItem(preference(id), "yes");
-    else localStorage.removeItem(preference(id));
+    localStorage.setItem(preference(id), enabled ? "yes" : "no");
   } catch { /* Storage may be unavailable. */ }
 }
 

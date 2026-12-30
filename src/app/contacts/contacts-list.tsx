@@ -146,41 +146,41 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-accent-soft p-3 text-accent">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="rounded-xl bg-accent-soft p-2 sm:p-3 text-accent">
               <Users size={21} />
             </div>
             <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Total people</p>
-              <p className="text-2xl font-bold">{contacts.length.toLocaleString()}</p>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Total people</p>
+              <p className="text-xl font-bold sm:text-2xl">{contacts.length.toLocaleString()}</p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="rounded-xl bg-emerald-50 p-2 sm:p-3 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
               <BookOpen size={21} />
             </div>
             <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Bible studies</p>
-              <p className="text-2xl font-bold">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Bible studies</p>
+              <p className="text-xl font-bold sm:text-2xl">
                 {contacts.filter((contact) => contact.bible_study).length.toLocaleString()}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-slate-100 p-3 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="rounded-xl bg-slate-100 p-2 sm:p-3 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               <UserRound size={21} />
             </div>
             <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Unassigned</p>
-              <p className="text-2xl font-bold">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Unassigned</p>
+              <p className="text-xl font-bold sm:text-2xl">
                 {contacts.filter((contact) => !contact.assigned_publisher_id).length.toLocaleString()}
               </p>
             </div>
@@ -191,18 +191,18 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           type="button"
           onClick={() => setFollowUpFilter((current) => current === "needs-follow-up" ? "all" : "needs-follow-up")}
           aria-pressed={followUpFilter === "needs-follow-up"}
-          className={`rounded-2xl border p-5 text-left transition-colors dark:border-slate-800 dark:bg-slate-900 ${followUpFilter === "needs-follow-up" ? "border-accent bg-accent-soft" : "border-slate-200 bg-white hover:border-accent/50"}`}
+          className={`min-w-0 rounded-2xl border p-2 sm:p-3 text-left transition-colors sm:p-5 dark:border-slate-800 dark:bg-slate-900 ${followUpFilter === "needs-follow-up" ? "border-accent bg-accent-soft" : "border-slate-200 bg-white hover:border-accent/50"}`}
         >
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-amber-50 p-3 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="rounded-xl bg-amber-50 p-2 sm:p-3 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
               <CalendarDays size={21} />
             </div>
             <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Needs follow-up</p>
-              <p className="text-2xl font-bold">{followUpCount.toLocaleString()}</p>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Needs follow-up</p>
+              <p className="text-xl font-bold sm:text-2xl">{followUpCount.toLocaleString()}</p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">People with no visit for 2+ months</p>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">People with no visit for 2+ months</p>
         </button>
       </section>
 
