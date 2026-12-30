@@ -1,6 +1,8 @@
 
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import PublisherPicker from "@/components/publisher-picker";
 
 import { useEffect, useMemo, useState } from "react";
@@ -166,7 +168,7 @@ export default function AddVisitDialog({ contactId, publishers }: Props) {
         });
         if (saveError) throw new Error(saveError.message);
         setForm({ date_visited: getTodayLocal(), topic: "", bible_text: "", remarks: "" });
-        setParticipantIds([]); setAssignedPublisher(""); setOpen(false); router.refresh();
+        setParticipantIds([]); setAssignedPublisher(""); setOpen(false); invalidatePeopleCache(); router.refresh();
         return;
       }
       const { data: visit, error: visitError } = await supabase
@@ -220,12 +222,12 @@ export default function AddVisitDialog({ contactId, publishers }: Props) {
       setParticipantIds(currentUserId ? [currentUserId] : []);
 
       setOpen(false);
-      router.refresh();
+      invalidatePeopleCache(); router.refresh();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to save the visit."
       );
-      router.refresh();
+      invalidatePeopleCache(); router.refresh();
     } finally {
       setSaving(false);
     }

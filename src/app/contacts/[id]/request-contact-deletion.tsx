@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -44,7 +46,7 @@ export default function RequestContactDeletion({
     if (direct) {
       const { error: deleteError } = await supabase.rpc("delete_person_as_owner", { p_person: contactId });
       if (deleteError) { setError(deleteError.message); setPending(false); return; }
-      setOpen(false); setPending(false); router.push("/contacts"); router.refresh(); return;
+      setOpen(false); setPending(false); router.push("/contacts"); invalidatePeopleCache(); router.refresh(); return;
     }
 
     const { data: existing, error: lookupError } = await supabase
@@ -66,7 +68,7 @@ export default function RequestContactDeletion({
       setReason("");
       setPending(false);
       setOpen(false);
-      router.refresh();
+      invalidatePeopleCache(); router.refresh();
       return;
     }
 
@@ -84,7 +86,7 @@ export default function RequestContactDeletion({
       if (insertError.code === "23505") {
         setReason("");
         setOpen(false);
-        router.refresh();
+        invalidatePeopleCache(); router.refresh();
       } else {
         setError(insertError.message);
       }
@@ -96,7 +98,7 @@ export default function RequestContactDeletion({
     setReason("");
     setOpen(false);
     setPending(false);
-    router.refresh();
+    invalidatePeopleCache(); router.refresh();
   }
 
   return (

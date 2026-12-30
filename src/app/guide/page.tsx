@@ -20,6 +20,7 @@ const sections = [
     action: "Open People",
     steps: [
       "Switch between Map and List to find people. Search or filter the list and select a person to see their details and visit history.",
+      "People syncs in the background and reuses the recent copy while you navigate. On a trusted device, enable Keep People on This Device to retain the copy across restarts. It includes names, addresses and map locations. Log out or clear the app cache to remove it.",
       "Choose Add Person to enter their name and location. Place the pin on the map and complete the available details. Territory links are based on the pin location.",
       "Use Record Visit from a person's details to add a visit. Under two months, regular people are blue and Bible studies are green. Any person becomes yellow at two months, orange at six months and red at one year. Not Interested stays gray. Without a visit, the Date Recorded is used.",
     ],
@@ -31,6 +32,7 @@ const sections = [
     steps: [
       "Choose Record Visit, select the person and date, and enter the topic and notes. Select the assigned publisher and any partners who participated.",
       "Search or filter visit records by date. Select a person's or publisher's name to open their details. Select notes to read the full visit details.",
+      "Visits reuse a recent copy while the app stays open. Choose Refresh Visits to request the latest records.",
       "Use Edit Visit to correct a record when permitted. Deletion may require a request and review, depending on your role.",
     ],
   },

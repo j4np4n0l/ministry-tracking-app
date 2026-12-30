@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -38,7 +40,7 @@ export default function RequestVisitDeletion({ visitId, personName, dateVisited,
       const { error: deleteError } = await supabase.rpc("delete_visit_directly", { p_visit_id: visitId });
       if (deleteError) { setError(deleteError.message); setPending(false); return; }
       setMessage("Visit deleted and recorded in the activity log.");
-      setOpen(false); setPending(false); router.refresh(); return;
+      setOpen(false); setPending(false); invalidatePeopleCache(); router.refresh(); return;
     }
 
     const { data: existing, error: lookupError } = await supabase
@@ -82,7 +84,7 @@ export default function RequestVisitDeletion({ visitId, personName, dateVisited,
     setReason("");
     setOpen(false);
     setPending(false);
-    router.refresh();
+    invalidatePeopleCache(); router.refresh();
   }
 
   return (

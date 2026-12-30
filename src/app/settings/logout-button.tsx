@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLocationSharing } from "@/components/location-sharing-provider";
+import { clearPeopleCache } from "@/lib/people-device-cache";
+import { visitSnapshots } from "@/lib/visit-device-cache";
 
 export default function LogoutButton() {
   const locationSharing = useLocationSharing();
@@ -26,6 +28,8 @@ export default function LogoutButton() {
     }
 
     // Remove this site's cached private photos on shared devices where supported.
+    await clearPeopleCache();
+    visitSnapshots.clear();
     try { await fetch("/api/clear-cache", { method: "POST", cache: "no-store" }); } catch { /* Sign-out still completes. */ }
 
     router.replace("/login");

@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import CameraPhotoButton from "@/components/camera-photo-button";
 
 import { useRef, useState } from "react";
@@ -175,13 +177,13 @@ export default function EditContactDialog({ contact, publishers, currentPhotoUrl
 
         if (deleteError) {
           setError(`Person updated and the new photo is active, but the old photo could not be deleted: ${deleteError.message}`);
-          router.refresh();
+          invalidatePeopleCache(); router.refresh();
           return;
         }
       }
 
       setOpen(false);
-      router.refresh();
+      invalidatePeopleCache(); router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to update this person.");
     } finally {

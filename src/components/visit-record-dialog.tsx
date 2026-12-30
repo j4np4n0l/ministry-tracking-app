@@ -1,4 +1,6 @@
 "use client";
+
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
 import { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -44,7 +46,7 @@ export default function VisitRecordDialog({ visit, availablePublishers, mode = "
     setSaving(false);
     if (updateError) { setError(updateError.message); return; }
     onSaved?.({ date, topic: topic.trim() || null, bibleText: bibleText.trim() || null, remarks: remarks.trim() || null, publisherIds: selected });
-    setView(null); setNotice("Visit updated."); router.refresh();
+    setView(null); setNotice("Visit updated."); invalidatePeopleCache(); router.refresh();
   }
   const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950";
   return <>

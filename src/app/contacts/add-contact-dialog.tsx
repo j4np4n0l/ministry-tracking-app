@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import CameraPhotoButton from "@/components/camera-photo-button";
 
 import AgeRangeSelect from "@/components/age-range-select";
@@ -224,7 +226,7 @@ export default function AddContactDialog({ publishers }: Props) {
 
         if (uploadError) {
           setError(`Person saved, but the photo could not be uploaded: ${uploadError.message}`);
-          router.refresh();
+          invalidatePeopleCache(); router.refresh();
           return;
         }
 
@@ -235,7 +237,7 @@ export default function AddContactDialog({ publishers }: Props) {
 
         if (photoUpdateError) {
           setError(`Person saved and photo uploaded, but the photo link could not be saved: ${photoUpdateError.message}`);
-          router.refresh();
+          invalidatePeopleCache(); router.refresh();
           return;
         }
       }
@@ -245,7 +247,7 @@ export default function AddContactDialog({ publishers }: Props) {
       setAccuracy(null);
       resetPhoto();
       setOpen(false);
-      router.refresh();
+      invalidatePeopleCache(); router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save the person.");
     } finally {

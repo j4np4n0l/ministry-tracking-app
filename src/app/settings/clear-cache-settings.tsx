@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { clearPeopleCache } from "@/lib/people-device-cache";
+import { visitSnapshots } from "@/lib/visit-device-cache";
 
 export default function ClearCacheSettings() {
   const [message, setMessage] = useState("");
@@ -10,6 +12,8 @@ export default function ClearCacheSettings() {
     try {
       const response = await fetch("/api/clear-cache", { method: "POST", cache: "no-store" });
       if (!response.ok) throw new Error();
+      await clearPeopleCache();
+      visitSnapshots.clear();
       if ("caches" in window) {
         const names = await caches.keys();
         await Promise.all(names.filter((name) => name.startsWith("jw-field-ministry-")).map((name) => caches.delete(name)));

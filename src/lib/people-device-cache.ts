@@ -1,0 +1,109 @@
+"use client";
+
+import type { PeopleDirectory } from "@/lib/supabase/people-directory";
+
+type Snapshot = { data: PeopleDirectory; savedAt: number };
+const memory = new Map<string, Snapshot>();
+const requests = new Map<string, Promise<PeopleDirectory>>();
+let generation = 0;
+let revision = 0;
+export function directoryRevision() { return revision; }
+const DB = "jw-people-device-cache-v1";
+const preference = (id: string) => `jw-people-cache-enabled:${id}`;
+
+export function peopleCacheEnabled(id: string) {
+  try { return localStorage.getItem(preference(id)) === "yes"; } catch { return false; }
+}
+
+export function setPeopleCacheEnabled(id: string, enabled: boolean) {
+  try {
+    if (enabled) localStorage.setItem(preference(id), "yes");
+    else localStorage.removeItem(preference(id));
+  } catch { /* Storage may be unavailable. */ }
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("snapshots");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function storage<T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("snapshots", mode);
+    const request = operation(transaction.objectStore("snapshots"));
+    transaction.oncomplete = () => { db.close(); resolve(request.result); };
+    transaction.onerror = transaction.onabort = () => { db.close(); reject(transaction.error); };
+  });
+}
+
+export async function readPeopleCache(id: string): Promise<Snapshot | null> {
+  const cached = memory.get(id);
+  if (cached) return cached;
+  if (!peopleCacheEnabled(id)) return null;
+  try {
+    const snapshot = await storage("readonly", (store) => store.get(id)) as Snapshot | undefined;
+    if (snapshot?.data) { memory.set(id, snapshot); return snapshot; }
+  } catch { /* Fall back to a network sync. */ }
+  return null;
+}
+
+export async function writePeopleCache(id: string, data: PeopleDirectory) {
+  const snapshot = { data, savedAt: Date.now() };
+  memory.set(id, snapshot);
+  if (peopleCacheEnabled(id)) {
+    try { await storage("readwrite", (store) => store.put(snapshot, id)); } catch { /* Memory remains available. */ }
+  }
+  return snapshot;
+}
+
+export function syncPeopleDirectory(id: string): Promise<PeopleDirectory> {
+  const existing = requests.get(id);
+  if (existing) return existing;
+  const current = generation;
+  const request = (async () => {
+    const response = await fetch("/api/people-directory", { cache: "no-store", signal: AbortSignal.timeout(30000) });
+    if (response.status === 401 || response.status === 403 || (response.ok && response.headers.get("X-Viewer-Id") !== id)) {
+      await clearPeopleCache(id);
+      throw new Error("Your session has changed. Please sign in again.");
+    }
+    if (!response.ok) throw new Error("People could not be synced. Please retry.");
+    const data = await response.json() as PeopleDirectory;
+    if (generation !== current) throw new Error("The local cache was cleared.");
+    await writePeopleCache(id, data);
+    return data;
+  })();
+  requests.set(id, request);
+  void request.finally(() => { if (requests.get(id) === request) requests.delete(id); }).catch(() => {});
+  return request;
+}
+
+export async function warmPeopleDirectory(id: string) {
+  const cached = await readPeopleCache(id);
+  if (!cached || Date.now() - cached.savedAt > 60000) await syncPeopleDirectory(id);
+}
+
+export async function clearPeopleCache(id?: string) {
+  generation++;
+  requests.clear();
+  revision++;
+  if (id) memory.delete(id); else memory.clear();
+  try {
+    if (id) await storage("readwrite", (store) => store.delete(id));
+    else await storage("readwrite", (store) => store.clear());
+  } catch { /* Storage may be unavailable. */ }
+}
+
+export function invalidatePeopleCache() {
+  generation++;
+  requests.clear();
+  revision++;
+  for (const snapshot of memory.values()) snapshot.savedAt = 0;
+  // Discard the durable snapshot until a fresh copy has been synced.
+  void storage("readwrite", (store) => store.clear()).catch(() => {});
+  window.dispatchEvent(new Event("people-directory-changed"));
+}
