@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, MapPin, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
@@ -267,6 +269,7 @@ export default function TerritoriesManager({ currentUserId, currentGroupId, role
       setTerritories((items) => items.map((t) => t.id === territory.id ? { ...t, status: "completed" } : t));
       setHistory((items) => [{ id: crypto.randomUUID(), territory_id: territory.id, action: "completed", publisher_id: null, group_id: currentGroupId, worked_at: completionDate, notes: null, recorded_by: currentUserId, created_at: new Date().toISOString() }, ...items]);
       setCompleteTarget(null);
+      invalidatePeopleCache();
       setNotice("Territory marked completed.");
     } else setNotice("Assignment requested. An elder can review it in Settings.");
   }
@@ -476,6 +479,7 @@ export default function TerritoriesManager({ currentUserId, currentGroupId, role
         return;
       }
       const importedTerritories = data as Territory[];
+      invalidatePeopleCache();
       setTerritories((current) => [...current, ...importedTerritories].sort((a, b) => a.name.localeCompare(b.name)));
       setSelectedId(importedTerritories[0]?.id ?? "");
       if (status !== "available") {
@@ -513,6 +517,7 @@ export default function TerritoriesManager({ currentUserId, currentGroupId, role
         return;
       }
       savedTerritory = data as Territory;
+      invalidatePeopleCache();
       setTerritories((current) => current.map((territory) => territory.id === editingId ? savedTerritory! : territory));
     } else {
       const { data, error: insertError } = await supabase.from("territories").insert(values).select("id, name, description, status, group_id, city_id, map_url, assigned_publisher_id, boundary_geojson, created_at, updated_at").single();
@@ -522,6 +527,7 @@ export default function TerritoriesManager({ currentUserId, currentGroupId, role
         return;
       }
       savedTerritory = data as Territory;
+      invalidatePeopleCache();
       setTerritories((current) => [...current, savedTerritory!].sort((a, b) => a.name.localeCompare(b.name)));
       setSelectedId(savedTerritory.id);
     }
@@ -552,6 +558,7 @@ export default function TerritoriesManager({ currentUserId, currentGroupId, role
     if (historyError) setError(historyError.message);
     else {
       setWorkNotes("");
+      invalidatePeopleCache();
       setNotice(`Work logged for ${territory.name}.`);
       setWorkTarget(null);
     }
@@ -563,7 +570,7 @@ export default function TerritoriesManager({ currentUserId, currentGroupId, role
     setError("");
     const { error: updateError } = await supabase.from("contacts").update({ territory_id: null }).eq("id", personId);
     if (updateError) setError(updateError.message);
-    else setPeople((current) => current.map((person) => person.id === personId ? { ...person, territory_id: null } : person));
+    else { invalidatePeopleCache(); setPeople((current) => current.map((person) => person.id === personId ? { ...person, territory_id: null } : person)); }
   }
 
   return (

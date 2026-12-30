@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Lock, Plus, Trash2, Pencil, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { directoryRevision, readPageSnapshot, writePageSnapshot } from "@/lib/people-device-cache";
 import CalendarDateInput, { localDateInput } from "@/components/calendar-date-input";
 import ConfirmDialog from "@/components/confirm-dialog";
 
@@ -114,6 +115,7 @@ export default function PersonalWorkspace({ ownerId, person }: { ownerId: string
     return () => window.clearInterval(timer);
   }, []);
   const reload = useCallback(async () => {
+    const revision = directoryRevision();
     const all: Entry[] = [];
     for (let offset = 0; ; offset += 1000) {
       let q = client.from("personal_entries").select("id, person_id, kind, title, body, entry_date, reminder_at, completed_at, contacts(contact_name)")
@@ -125,14 +127,30 @@ export default function PersonalWorkspace({ ownerId, person }: { ownerId: string
       if ((data?.length ?? 0) < 1000) break;
     }
     setEntries(all);
+    void writePageSnapshot("personal-entries", `${ownerId}:${person?.id ?? "all"}`, all, revision);
     setLoading(false);
   }, [client, ownerId, person]);
-  useEffect(() => { const timer = window.setTimeout(() => { void reload(); }, 0); return () => window.clearTimeout(timer); }, [reload]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const cached = await readPageSnapshot<Entry[]>("personal-entries", `${ownerId}:${person?.id ?? "all"}`);
+      if (!active) return;
+      if (cached) { setEntries(cached.data); setLoading(false); }
+      if (!cached || Date.now() - cached.savedAt > 60000) await reload();
+    })();
+    return () => { active = false; };
+  }, [reload, ownerId, person]);
   useEffect(() => {
     if (person) return;
     let active = true;
     const start = dateString(month), end = dateString(new Date(month.getFullYear(), month.getMonth() + 1, 1));
     async function loadActivities() {
+      const revision = directoryRevision();
+      const cacheKey = `${ownerId}:${start}`;
+      const cached = await readPageSnapshot<Activity[]>("planner-calendar", cacheKey);
+      if (!active) return;
+      if (cached) setActivities(cached.data);
+      if (cached && Date.now() - cached.savedAt <= 60000) return;
       const result: Activity[] = [];
       for (let offset = 0; ; offset += 1000) {
         const [visits, people] = await Promise.all([
@@ -148,11 +166,11 @@ export default function PersonalWorkspace({ ownerId, person }: { ownerId: string
         for (const p of people.data ?? []) result.push({ id: p.id, date: p.date_recorded, label: `Person added · ${p.contact_name}`, href: `/contacts/${p.id}`, kind: "person" });
         if ((visits.data?.length ?? 0) < 1000 && (people.data?.length ?? 0) < 1000) break;
       }
-      if (active) setActivities(result);
+      if (active) { setActivities(result); void writePageSnapshot("planner-calendar", cacheKey, result, revision); }
     }
     void loadActivities();
     return () => { active = false; };
-  }, [client, month, person]);
+  }, [client, month, person, ownerId]);
 
   async function remove(entry: Entry) {
     setDeleteEntry(null);

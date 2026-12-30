@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { directoryRevision } from "@/lib/people-device-cache";
+import { directoryRevision, readPageSnapshot, writePageSnapshot } from "@/lib/people-device-cache";
 import { visitSnapshots as snapshots, type VisitDirectory as Directory } from "@/lib/visit-device-cache";
 import { loadVisitDirectory } from "./visit-directory-action";
 import VisitsList from "./visits-list";
@@ -21,13 +21,17 @@ export default function VisitDirectoryCache({ userId, role }: { userId: string; 
       pending = true;
       setSyncing(true);
       setError("");
+      const startedRevision = directoryRevision();
       try {
         const next = await loadVisitDirectory(userId);
+        if (startedRevision !== directoryRevision()) return;
         if (!active) return;
         const previous = snapshots.get(userId)?.data;
         const result = previous && JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
         if (previous && result !== previous) setVersion((value) => value + 1);
-        snapshots.set(userId, { data: result, savedAt: Date.now(), revision: directoryRevision() });
+        const revision = directoryRevision();
+        snapshots.set(userId, { data: result, savedAt: Date.now(), revision });
+        void writePageSnapshot("visits", `${userId}:${role}`, result, revision);
         setData(result);
       } catch {
         if (active) setError("Visits could not be synced. Please retry.");
@@ -37,16 +41,20 @@ export default function VisitDirectoryCache({ userId, role }: { userId: string; 
       }
     }
     refresh.current = () => { void sync(); };
-    void Promise.resolve().then(() => {
+    void (async () => {
+      const inMemory = snapshots.get(userId);
+      const cached = inMemory ?? await readPageSnapshot<Directory>("visits", `${userId}:${role}`);
       if (!active) return;
-      const cached = snapshots.get(userId);
-      if (cached) setData(cached.data);
-      if (!cached || cached.revision !== directoryRevision() || Date.now() - cached.savedAt > 60000) void sync();
-    });
+      if (cached) {
+        snapshots.set(userId, { ...cached, revision: directoryRevision() });
+        setData(cached.data);
+      }
+      if (!cached || (inMemory && inMemory.revision !== directoryRevision()) || Date.now() - cached.savedAt > 60000) void sync();
+    })();
     const changed = () => { void sync(); };
     window.addEventListener("people-directory-changed", changed);
     return () => { active = false; window.removeEventListener("people-directory-changed", changed); };
-  }, [userId]);
+  }, [userId, role]);
 
   return <div className="space-y-4">
     <div className="flex items-center justify-between gap-3 text-sm text-slate-500 dark:text-slate-400">

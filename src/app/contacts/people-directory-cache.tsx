@@ -54,8 +54,7 @@ export default function PeopleDirectoryCache({ userId }: { userId: string }) {
   }, [userId]);
 
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500 dark:text-slate-400">
-      <span role="status">{syncing ? "Syncing People…" : data ? "People ready" : "Loading People…"}</span>
+    <div className="flex flex-wrap items-center justify-end gap-3 text-sm text-slate-500 dark:text-slate-400">
       <button type="button" onClick={() => refresh.current()} disabled={syncing}
         className="rounded-lg border border-slate-300 px-3 py-2 font-medium dark:border-slate-700">Refresh People</button>
     </div>

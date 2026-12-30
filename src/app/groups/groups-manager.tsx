@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import { useMemo, useState, type FormEvent } from "react";
 import { Check, Pencil, Plus, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -95,6 +97,7 @@ export default function GroupsManager({ role, groups: initialGroups, publishers:
       setPublisherSelections((current) => ({ ...current, [groupId ?? ""]: "" }));
       setNotice("Group change submitted for another elder’s approval.");
     } else {
+      invalidatePeopleCache();
       const publisherName = publishers.find((item) => item.id === publisherId)?.full_name ?? "Publisher";
       setPublishers((current) => current.map((item) => item.id === publisherId ? { ...item, group_id: groupId } : item));
       setNotice(groupId ? `${publisherName} added to ${groupName ?? "the group"}.` : `${publisherName} removed from the group.`);

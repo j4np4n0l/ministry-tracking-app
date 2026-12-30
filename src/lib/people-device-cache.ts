@@ -4,6 +4,7 @@ import type { PeopleDirectory } from "@/lib/supabase/people-directory";
 
 type Snapshot = { data: PeopleDirectory; savedAt: number };
 const memory = new Map<string, Snapshot>();
+const pageMemory = new Map<string, { data: unknown; savedAt: number }>();
 const requests = new Map<string, Promise<PeopleDirectory>>();
 let generation = 0;
 let revision = 0;
@@ -73,21 +74,42 @@ export async function warmPeopleDirectory(id: string) {
 
 export async function clearPeopleCache(id?: string) {
   generation++;
+  pageMemory.clear();
   requests.clear();
   revision++;
   if (id) memory.delete(id); else memory.clear();
   try {
-    if (id) await storage("readwrite", (store) => store.delete(id));
-    else await storage("readwrite", (store) => store.clear());
+    await storage("readwrite", (store) => store.clear());
   } catch { /* Storage may be unavailable. */ }
 }
 
 export function invalidatePeopleCache() {
   generation++;
+  pageMemory.clear();
   requests.clear();
   revision++;
   for (const snapshot of memory.values()) snapshot.savedAt = 0;
   // Discard the durable snapshot until a fresh copy has been synced.
   void storage("readwrite", (store) => store.clear()).catch(() => {});
   window.dispatchEvent(new Event("people-directory-changed"));
+}
+
+// Other read-only page snapshots share the same clearing and sign-out lifecycle.
+export async function readPageSnapshot<T>(page: string, userId: string): Promise<{ data: T; savedAt: number } | null> {
+  const key = `page:${page}:${userId}`;
+  const cached = pageMemory.get(key);
+  if (cached) return cached as { data: T; savedAt: number };
+  try {
+    const snapshot = await storage("readonly", (store) => store.get(key)) as { data: T; savedAt: number } | undefined;
+    if (snapshot) { pageMemory.set(key, snapshot); return snapshot; }
+  } catch { /* Storage may be unavailable. */ }
+  return null;
+}
+
+export async function writePageSnapshot<T>(page: string, userId: string, data: T, expectedRevision: number) {
+  if (expectedRevision !== revision) return;
+  const key = `page:${page}:${userId}`;
+  const snapshot = { data, savedAt: Date.now() };
+  pageMemory.set(key, snapshot);
+  try { await storage("readwrite", (store) => store.put(snapshot, key)); } catch { /* Memory remains available. */ }
 }

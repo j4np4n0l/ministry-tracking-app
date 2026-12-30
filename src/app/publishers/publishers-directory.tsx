@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import Link from "next/link";
 import ProfileAvatar from "@/components/profile-avatar";
 import LoginNameField from "@/components/login-name-field";
@@ -95,6 +97,7 @@ export default function PublishersDirectory({ publishers, groups, canManageGroup
     setNewGroupId("");
     setNewRole("publisher");
     setCreating(false);
+    invalidatePeopleCache();
     router.refresh();
   }
 

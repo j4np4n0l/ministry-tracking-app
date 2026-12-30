@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ACCOUNT_ROLES, type AccountRole } from "@/lib/account-roles";
@@ -54,6 +56,7 @@ export default function EditPublisherButton({ publisherId, fullName, storedFirst
     if (result.pending) { setOpen(false); setSaving(false); setNotice("Change submitted for another elder’s approval."); return; }
     setSavedLoginName(result.publisher?.login_name ?? "");
     setSaving(false);
+    invalidatePeopleCache();
     router.refresh();
   }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidatePeopleCache } from "@/lib/people-device-cache";
+
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -24,6 +26,7 @@ export default function DeletePublisherButton({ publisherId, publisherName, isAd
     }
     if (result.pending) { setOpen(false); setDeleting(false); setNotice("Deletion submitted for another elder’s approval."); return; }
     router.replace("/publishers");
+    invalidatePeopleCache();
     router.refresh();
   }
 

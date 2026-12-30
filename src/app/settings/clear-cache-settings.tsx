@@ -24,7 +24,7 @@ export default function ClearCacheSettings() {
   }
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <h2 className="font-semibold">App Cache</h2>
-    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Cached images and People records help pages open faster. Clear the cache to remove local copies or if photos or the congregation logo look outdated. This does not delete your account or ministry records.</p>
+    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Cached images and saved page records help pages open faster. Clear the cache to remove local copies or if photos or the congregation logo look outdated. This does not delete your account or ministry records.</p>
     <button type="button" disabled={busy} onClick={() => void clearCache()} className="mt-3 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-700">{busy ? "Clearing…" : "Clear Cache"}</button>
     {message && <p role="status" className="mt-2 text-sm">{message}</p>}
   </section>;

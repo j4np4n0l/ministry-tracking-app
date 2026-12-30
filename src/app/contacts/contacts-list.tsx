@@ -72,20 +72,9 @@ function PublisherLink({ contact }: { contact: Contact }) {
 
 export default function ContactsList({ contacts, publishers, territories }: Props) {
   const [search, setSearch] = useState("");
-  const [selectedCity, setSelectedCity] = useState("all");
   const [studyFilter, setStudyFilter] = useState("all");
   const [followUpFilter, setFollowUpFilter] = useState("all");
   const [viewMode, setViewMode] = useState<"list" | "map">("map");
-
-  const cities = useMemo(() => {
-    return Array.from(
-      new Set(
-        contacts
-          .map((contact) => contact.city)
-          .filter((city): city is string => Boolean(city))
-      )
-    ).sort();
-  }, [contacts]);
 
   // Original recorded dates preserve the order of imported People.
   const newestFirstContacts = useMemo(() =>
@@ -109,9 +98,6 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           contact.publisher_name,
         ].some((value) => value?.toLowerCase().includes(query));
 
-      const matchesCity =
-        viewMode === "map" || selectedCity === "all" || contact.city === selectedCity;
-
       const matchesStudy =
         studyFilter === "all" ||
         (studyFilter === "yes" && contact.bible_study) ||
@@ -123,12 +109,12 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
         (followUpFilter === "needs-follow-up" && isDue) ||
         (followUpFilter === "not-due" && !isDue);
 
-      return matchesSearch && matchesCity && matchesStudy && matchesFollowUp;
+      return matchesSearch && matchesStudy && matchesFollowUp;
     });
-  }, [newestFirstContacts, search, selectedCity, studyFilter, followUpFilter, viewMode]);
+  }, [newestFirstContacts, search, studyFilter, followUpFilter]);
 
   const followUpCount = contacts.filter((contact) => getFollowUpStatus(contact).isOverdue).length;
-  const pagination = usePagination(filteredContacts, 20, JSON.stringify([search, selectedCity, studyFilter, followUpFilter]));
+  const pagination = usePagination(filteredContacts, 20, JSON.stringify([search, studyFilter, followUpFilter]));
 
   return (
     <div className="space-y-6">
@@ -234,17 +220,6 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
             />
           </div>
 
-          {viewMode === "list" && <select
-            value={selectedCity}
-            onChange={(event) => setSelectedCity(event.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900"
-          >
-            <option value="all">All cities</option>
-            {cities.map((city) => (
-              <option key={city} value={city}>{city}</option>
-            ))}
-          </select>}
-
           <select
             value={studyFilter}
             onChange={(event) => setStudyFilter(event.target.value)}
@@ -271,11 +246,10 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           <span>
             Showing {filteredContacts.length.toLocaleString()} of {contacts.length.toLocaleString()} people · Newest Recorded First
           </span>
-          {(search || (viewMode === "list" && selectedCity !== "all") || studyFilter !== "all" || followUpFilter !== "all") && (
+          {(search || studyFilter !== "all" || followUpFilter !== "all") && (
             <button
               onClick={() => {
                 setSearch("");
-                setSelectedCity("all");
                 setStudyFilter("all");
                 setFollowUpFilter("all");
               }}

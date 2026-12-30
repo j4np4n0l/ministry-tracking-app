@@ -32,7 +32,7 @@ const sections = [
     steps: [
       "Choose Record Visit, select the person and date, and enter the topic and notes. Select the assigned publisher and any partners who participated.",
       "Search or filter visit records by date. Select a person's or publisher's name to open their details. Select notes to read the full visit details.",
-      "Visits reuse a recent copy while the app stays open. Choose Refresh Visits to request the latest records.",
+      "People, Visits, Publishers, Dashboard, Groups, Territories, Reports, Activity and Planner follow-ups reuse a saved copy on this device after reopening. Older copies refresh in the background. Use the refresh buttons for the latest records. Log out or clear the app cache to remove local copies.",
       "Use Edit Visit to correct a record when permitted. Deletion may require a request and review, depending on your role.",
     ],
   },
