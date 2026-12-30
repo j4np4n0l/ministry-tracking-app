@@ -1,6 +1,7 @@
 "use client";
+import { schedulePageRefresh } from "@/lib/people-device-cache";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import type { PeopleDirectory } from "@/lib/supabase/people-directory";
 import { readPeopleCache, syncPeopleDirectory } from "@/lib/people-device-cache";
 import ContactsList from "./contacts-list";
@@ -14,6 +15,7 @@ export default function PeopleDirectoryCache({ userId }: { userId: string }) {
 
   useEffect(() => {
     let active = true;
+    let cancelRefresh = () => {};
     let pending = false;
     async function sync() {
       if (pending || !active) return;
@@ -26,7 +28,7 @@ export default function PeopleDirectoryCache({ userId }: { userId: string }) {
         // Preserve references when nothing changed so the map stays mounted.
         const next = latest.current && JSON.stringify(latest.current) === JSON.stringify(result) ? latest.current : result;
         latest.current = next;
-        setData(next);
+        startTransition(() => setData(next));
       } catch (cause) {
         if (active) {
           const message = cause instanceof Error ? cause.message : "People could not be synced.";
@@ -43,11 +45,13 @@ export default function PeopleDirectoryCache({ userId }: { userId: string }) {
       const cached = await readPeopleCache(userId);
       if (!active) return;
       if (cached) { latest.current = cached.data; setData(cached.data); }
-      if (!cached || Date.now() - cached.savedAt > 60000) await sync();
+      if (cached && Date.now() - cached.savedAt > 60000) cancelRefresh = schedulePageRefresh(() => void sync());
+      else if (!cached) await sync();
     })();
     const onChange = () => { void sync(); };
     window.addEventListener("people-directory-changed", onChange);
     return () => {
+      cancelRefresh();
       active = false;
       window.removeEventListener("people-directory-changed", onChange);
     };

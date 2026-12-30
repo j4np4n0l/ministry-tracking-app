@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { schedulePageRefresh } from "@/lib/people-device-cache";
+import { startTransition, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, ClipboardList, TrendingUp, UserRound, Users } from "lucide-react";
 import { roleLabel } from "@/lib/role-label";
@@ -22,6 +23,7 @@ export default function DashboardCache({ userId, fullName, role }: { userId: str
   const refresh = useRef<() => void>(() => {});
   useEffect(() => {
     let active = true;
+    let cancelRefresh = () => {};
     let pending = false;
     const key = `${userId}:${role}`;
     async function sync() {
@@ -33,7 +35,7 @@ export default function DashboardCache({ userId, fullName, role }: { userId: str
       try {
         const next = await loadDashboard(userId);
         if (!active || revision !== directoryRevision()) return;
-        setData(next);
+        startTransition(() => setData((previous) => previous && JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
         void writePageSnapshot("dashboard", key, next, revision);
       } catch { if (active) setError("Dashboard could not be refreshed. Please retry."); }
       finally { pending = false; if (active) setSyncing(false); }
@@ -43,11 +45,12 @@ export default function DashboardCache({ userId, fullName, role }: { userId: str
       const cached = await readPageSnapshot<Dashboard>("dashboard", key);
       if (!active) return;
       if (cached) setData(cached.data);
-      if (!cached || Date.now() - cached.savedAt > 60000) void sync();
+      if (cached && Date.now() - cached.savedAt > 60000) cancelRefresh = schedulePageRefresh(() => void sync());
+      else if (!cached) void sync();
     })();
     const changed = () => { void sync(); };
     window.addEventListener("people-directory-changed", changed);
-    return () => { active = false; window.removeEventListener("people-directory-changed", changed); };
+    return () => { cancelRefresh(); active = false; window.removeEventListener("people-directory-changed", changed); };
   }, [userId, role]);
   if (!data) return <div className="space-y-3"><button type="button" onClick={() => refresh.current()} className="rounded-lg border px-3 py-2 text-sm">Refresh Dashboard</button>{error ? <p role="alert">{error}</p> : <div className="h-40 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />}</div>;
   const stats = [

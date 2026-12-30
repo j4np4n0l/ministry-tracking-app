@@ -85,13 +85,40 @@ export async function clearPeopleCache(id?: string) {
 
 export function invalidatePeopleCache() {
   generation++;
-  pageMemory.clear();
   requests.clear();
   revision++;
   for (const snapshot of memory.values()) snapshot.savedAt = 0;
-  // Discard the durable snapshot until a fresh copy has been synced.
-  void storage("readwrite", (store) => store.clear()).catch(() => {});
+  for (const snapshot of pageMemory.values()) snapshot.savedAt = 0;
+  // Keep the last copy available while fresh records are fetched.
+  void storage("readwrite", (store) => {
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      cursor.update({ ...cursor.value, savedAt: 0 });
+      cursor.continue();
+    };
+    return request;
+  }).catch(() => {});
   window.dispatchEvent(new Event("people-directory-changed"));
+}
+
+// Let the saved page paint before starting a background refresh.
+export function schedulePageRefresh(refresh: () => void) {
+  let idle: number | undefined;
+  let frame = 0;
+  const timer = window.setTimeout(() => {
+    frame = window.requestAnimationFrame(() => {
+      if ("requestIdleCallback" in window) {
+        idle = window.requestIdleCallback(refresh, { timeout: 1500 });
+      } else refresh();
+    });
+  }, 800);
+  return () => {
+    window.clearTimeout(timer);
+    window.cancelAnimationFrame(frame);
+    if (idle !== undefined && "cancelIdleCallback" in window) window.cancelIdleCallback(idle);
+  };
 }
 
 // Other read-only page snapshots share the same clearing and sign-out lifecycle.

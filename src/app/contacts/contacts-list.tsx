@@ -72,6 +72,7 @@ function PublisherLink({ contact }: { contact: Contact }) {
 
 export default function ContactsList({ contacts, publishers, territories }: Props) {
   const [search, setSearch] = useState("");
+  const [assignmentFilter, setAssignmentFilter] = useState("all");
   const [studyFilter, setStudyFilter] = useState("all");
   const [followUpFilter, setFollowUpFilter] = useState("all");
   const [viewMode, setViewMode] = useState<"list" | "map">("map");
@@ -98,6 +99,8 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           contact.publisher_name,
         ].some((value) => value?.toLowerCase().includes(query));
 
+      const matchesAssignment = assignmentFilter === "all" || (assignmentFilter === "unassigned" && !contact.assigned_publisher_id) || (assignmentFilter === "assigned" && Boolean(contact.assigned_publisher_id));
+
       const matchesStudy =
         studyFilter === "all" ||
         (studyFilter === "yes" && contact.bible_study) ||
@@ -109,12 +112,12 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
         (followUpFilter === "needs-follow-up" && isDue) ||
         (followUpFilter === "not-due" && !isDue);
 
-      return matchesSearch && matchesStudy && matchesFollowUp;
+      return matchesSearch && matchesAssignment && matchesStudy && matchesFollowUp;
     });
-  }, [newestFirstContacts, search, studyFilter, followUpFilter]);
+  }, [newestFirstContacts, search, assignmentFilter, studyFilter, followUpFilter]);
 
   const followUpCount = contacts.filter((contact) => getFollowUpStatus(contact).isOverdue).length;
-  const pagination = usePagination(filteredContacts, 20, JSON.stringify([search, studyFilter, followUpFilter]));
+  const pagination = usePagination(filteredContacts, 20, JSON.stringify([search, assignmentFilter, studyFilter, followUpFilter]));
 
   return (
     <div className="space-y-6">
@@ -220,6 +223,14 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
             />
           </div>
 
+          <select value={assignmentFilter} onChange={(event) => setAssignmentFilter(event.target.value)}
+            aria-label="Filter by publisher assignment"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900">
+            <option value="all">All Assignments</option>
+            <option value="assigned">Assigned</option>
+            <option value="unassigned">Unassigned</option>
+          </select>
+
           <select
             value={studyFilter}
             onChange={(event) => setStudyFilter(event.target.value)}
@@ -246,10 +257,11 @@ export default function ContactsList({ contacts, publishers, territories }: Prop
           <span>
             Showing {filteredContacts.length.toLocaleString()} of {contacts.length.toLocaleString()} people · Newest Recorded First
           </span>
-          {(search || studyFilter !== "all" || followUpFilter !== "all") && (
+          {(search || assignmentFilter !== "all" || studyFilter !== "all" || followUpFilter !== "all") && (
             <button
               onClick={() => {
                 setSearch("");
+                setAssignmentFilter("all");
                 setStudyFilter("all");
                 setFollowUpFilter("all");
               }}

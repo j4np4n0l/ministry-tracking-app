@@ -1,6 +1,7 @@
 "use client";
+import { schedulePageRefresh } from "@/lib/people-device-cache";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { directoryRevision, readPageSnapshot, writePageSnapshot } from "@/lib/people-device-cache";
 import { visitSnapshots as snapshots, type VisitDirectory as Directory } from "@/lib/visit-device-cache";
 import { loadVisitDirectory } from "./visit-directory-action";
@@ -15,6 +16,7 @@ export default function VisitDirectoryCache({ userId, role }: { userId: string; 
 
   useEffect(() => {
     let active = true;
+    let cancelRefresh = () => {};
     let pending = false;
     async function sync() {
       if (pending || !active) return;
@@ -32,7 +34,7 @@ export default function VisitDirectoryCache({ userId, role }: { userId: string; 
         const revision = directoryRevision();
         snapshots.set(userId, { data: result, savedAt: Date.now(), revision });
         void writePageSnapshot("visits", `${userId}:${role}`, result, revision);
-        setData(result);
+        startTransition(() => setData(result));
       } catch {
         if (active) setError("Visits could not be synced. Please retry.");
       } finally {
@@ -49,11 +51,12 @@ export default function VisitDirectoryCache({ userId, role }: { userId: string; 
         snapshots.set(userId, { ...cached, revision: directoryRevision() });
         setData(cached.data);
       }
-      if (!cached || (inMemory && inMemory.revision !== directoryRevision()) || Date.now() - cached.savedAt > 60000) void sync();
+      if (cached && Date.now() - cached.savedAt > 60000) cancelRefresh = schedulePageRefresh(() => void sync());
+      else if (!cached) void sync();
     })();
     const changed = () => { void sync(); };
     window.addEventListener("people-directory-changed", changed);
-    return () => { active = false; window.removeEventListener("people-directory-changed", changed); };
+    return () => { cancelRefresh(); active = false; window.removeEventListener("people-directory-changed", changed); };
   }, [userId, role]);
 
   return <div className="space-y-4">

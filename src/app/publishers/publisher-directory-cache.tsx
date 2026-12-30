@@ -1,6 +1,7 @@
 "use client";
+import { schedulePageRefresh } from "@/lib/people-device-cache";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { directoryRevision, readPageSnapshot, writePageSnapshot } from "@/lib/people-device-cache";
 import { loadPublisherDirectory } from "./publisher-directory-action";
 import PublishersDirectory from "./publishers-directory";
@@ -14,6 +15,7 @@ export default function PublisherDirectoryCache({ userId, role }: { userId: stri
   const refresh = useRef<() => void>(() => {});
   useEffect(() => {
     let active = true;
+    let cancelRefresh = () => {};
     let pending = false;
     const key = `${userId}:${role}`;
     async function sync() {
@@ -25,7 +27,7 @@ export default function PublisherDirectoryCache({ userId, role }: { userId: stri
       try {
         const result = await loadPublisherDirectory(userId);
         if (!active || revision !== directoryRevision()) return;
-        setData(result);
+        startTransition(() => setData((previous) => previous && JSON.stringify(previous) === JSON.stringify(result) ? previous : result));
         void writePageSnapshot("publishers", key, result, revision);
       } catch {
         if (active) setError("Publisher information could not be loaded. Please retry.");
@@ -39,11 +41,12 @@ export default function PublisherDirectoryCache({ userId, role }: { userId: stri
       const cached = await readPageSnapshot<Directory>("publishers", key);
       if (!active) return;
       if (cached) setData(cached.data);
-      if (!cached || Date.now() - cached.savedAt > 60000) void sync();
+      if (cached && Date.now() - cached.savedAt > 60000) cancelRefresh = schedulePageRefresh(() => void sync());
+      else if (!cached) void sync();
     })();
     const changed = () => { void sync(); };
     window.addEventListener("people-directory-changed", changed);
-    return () => { active = false; window.removeEventListener("people-directory-changed", changed); };
+    return () => { cancelRefresh(); active = false; window.removeEventListener("people-directory-changed", changed); };
   }, [userId, role]);
   return <div className="space-y-4">
     <div className="flex justify-end"><button type="button" disabled={syncing} onClick={() => refresh.current()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700">Refresh Publishers</button></div>
