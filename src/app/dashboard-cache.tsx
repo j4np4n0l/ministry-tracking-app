@@ -70,7 +70,7 @@ export default function DashboardCache({ userId, fullName, role }: { userId: str
       label: "Publishers",
       value: data.publisherCount?.toLocaleString() ?? "—",
       icon: UserRound,
-      description: "Registered active accounts",
+      description: "Registered accounts",
     },
     {
       label: "Follow-ups Due",
