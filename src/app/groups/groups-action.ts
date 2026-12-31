@@ -9,14 +9,14 @@ export async function loadGroups(expectedUserId: string) {
   const [groupsResult, publishersResult, territoriesResult] = await Promise.all([
     supabase.from("groups").select("id, name, created_at").order("name"),
     supabase.from("profiles").select("id, full_name, group_id").eq("is_active", true).neq("role", "circuit_overseer").order("full_name"),
-    supabase.from("territories").select("id, group_id").not("group_id", "is", null),
+    supabase.rpc("group_territory_counts"),
   ]);
 
   const loadError = groupsResult.error || publishersResult.error || territoriesResult.error;
   const groups = groupsResult.data ?? [];
   const publishers = publishersResult.data ?? [];
-  const territoryCounts = (territoriesResult.data ?? []).reduce<Record<string, number>>((counts, territory) => {
-    if (territory.group_id) counts[territory.group_id] = (counts[territory.group_id] ?? 0) + 1;
+  const territoryCounts = ((territoriesResult.data ?? []) as { group_id: string; total: number }[]).reduce<Record<string, number>>((counts, territory: { group_id: string; total: number }) => {
+    counts[territory.group_id] = territory.total;
     return counts;
   }, {});
 

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Activity, CalendarDays, Map as MapIcon, Users, UserRound, ClipboardList } from "lucide-react";
-import { followUpColorClasses, getFollowUpStatus } from "@/lib/follow-up-status";
+import { followUpColorClasses } from "@/lib/follow-up-status";
 import { useSavedPage } from "@/lib/use-saved-page";
 import { loadReportData } from "./report-data-action";
 import ReportActions from "./report-actions";
@@ -33,7 +33,6 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
 }
 
-const cityKey = (value: string | null) => value?.trim().toLocaleLowerCase("en-US") || "__unknown";
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6";
 const input = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
 
@@ -46,54 +45,15 @@ export default function ReportCache({ userId, role, params }: { userId: string; 
   const from = validRange ? params.from as string : defaultFrom;
   const to = validRange ? params.to as string : today;
   const days = dayDifference(from, to) + 1;
-  const previousFrom = addDays(from, -days);
-  const previousTo = addDays(from, -1);
   const selectedCity = typeof params.city === "string" ? params.city.toLocaleLowerCase("en-US") : "";
 
-  const { data, error, syncing, refresh } = useSavedPage("reports", `${userId}:${role}:${from}:${to}`, () => loadReportData(userId, from, to));
+  const { data, error, syncing, refresh } = useSavedPage("report-summary-v1", `${userId}:${role}:${from}:${to}:${selectedCity}`, () => loadReportData(userId, from, to, selectedCity));
   const loadError = Boolean(error && !data);
-  const people = data?.people ?? [];
-  const peopleById = new Map(people.map((person) => [person.id, person]));
-  const citiesById = new Map((data?.cities ?? []).map((city) => [city.id, city.name]));
-  const cityOptions = new Map<string, string>();
-  for (const city of data?.cities ?? []) cityOptions.set(cityKey(city.name), city.name);
-  for (const person of people) cityOptions.set(cityKey(person.city), person.city?.trim() || "Unspecified");
-  const cityMatches = (city: string | null) => !selectedCity || cityKey(city) === selectedCity;
-  const matchingPeople = people.filter((person) => cityMatches(person.city));
-  const activePeople = matchingPeople.filter((person) => !person.is_archived);
-  const matchingVisits = (data?.visits ?? []).filter((visit) => !selectedCity || cityMatches(peopleById.get(visit.contact_id)?.city ?? null));
-  const periodVisits = matchingVisits.filter((visit) => visit.date_visited >= from && visit.date_visited <= to);
-  const previousVisits = matchingVisits.filter((visit) => visit.date_visited >= previousFrom && visit.date_visited <= previousTo);
-  const visitedIds = new Set(periodVisits.map((visit) => visit.contact_id));
-  const latest = new Map<string, string>();
-  for (const visit of matchingVisits) {
-    if (visit.date_visited <= today && (!latest.has(visit.contact_id) || visit.date_visited > latest.get(visit.contact_id)!)) latest.set(visit.contact_id, visit.date_visited);
-  }
-  const followUps = activePeople.map((person) => ({ ...person, lastVisited: latest.get(person.id) ?? null, status: getFollowUpStatus({ ...person, last_visited: latest.get(person.id) ?? null }) }))
-    .filter((person) => person.status.isOverdue)
-    .sort((a, b) => {
-      const priority = { red: 0, orange: 1, yellow: 2, blue: 3, green: 4, gray: 5 };
-      return priority[a.status.color] - priority[b.status.color] || (a.lastVisited ?? a.created_at).localeCompare(b.lastVisited ?? b.created_at);
-    });
-  const matchingTerritories = (data?.territories ?? []).filter((territory) => cityMatches(territory.city_id ? citiesById.get(territory.city_id) ?? null : null));
-  const territoryIds = new Set(matchingTerritories.map((territory) => territory.id));
-  const completed = new Set((data?.history ?? []).filter((row) => row.action === "completed" && territoryIds.has(row.territory_id)).map((row) => row.territory_id)).size;
-  const worked = new Set((data?.history ?? []).filter((row) => ["worked", "completed"].includes(row.action) && territoryIds.has(row.territory_id)).map((row) => row.territory_id)).size;
-  const visitIds = new Set(periodVisits.map((visit) => visit.id));
-  const activity = new Map<string, Set<string>>();
-  const addActivity = (publisherId: string | null, visitId: string) => {
-    if (!publisherId || !visitIds.has(visitId)) return;
-    const ids = activity.get(publisherId) ?? new Set<string>();
-    ids.add(visitId);
-    activity.set(publisherId, ids);
-  };
-  for (const visit of periodVisits) addActivity(visit.created_by, visit.id);
-  for (const participant of data?.participants ?? []) addActivity(participant.publisher_id, participant.visit_id);
-  const publisherRows = (data?.publishers ?? []).map((publisher) => ({
-    ...publisher,
-    visits: activity.get(publisher.id)?.size ?? 0,
-    assigned: activePeople.filter((person) => person.assigned_publisher_id === publisher.id).length,
-  })).filter((publisher) => publisher.is_active || publisher.visits > 0).sort((a, b) => b.visits - a.visits || a.full_name.localeCompare(b.full_name));
+  const cityOptions = new Map((data?.cities ?? []).map(city => [city.key, city.name]));
+  const followUps = data?.followups ?? [];
+  const publisherRows = data?.publishers ?? [];
+  const worked = data?.worked ?? 0;
+  const completed = data?.completed ?? 0;
   const bucketByMonth = days > 62;
   const buckets: { key: string; label: string; count: number }[] = [];
   for (let date = from; date <= to; date = addDays(date, bucketByMonth ? 1 : 7)) {
@@ -105,24 +65,24 @@ export default function ReportCache({ userId, role, params }: { userId: string; 
       buckets.push({ key, label, count: 0 });
     }
   }
-  for (const visit of periodVisits) {
-    const key = bucketByMonth ? visit.date_visited.slice(0, 7) : String(Math.floor(dayDifference(from, visit.date_visited) / 7));
+  for (const visit of data?.trend ?? []) {
+    const key = bucketByMonth ? visit.day.slice(0, 7) : String(Math.floor(dayDifference(from, visit.day) / 7));
     const bucket = buckets.find((item) => item.key === key);
-    if (bucket) bucket.count++;
+    if (bucket) bucket.count += visit.total;
   }
   const maxBucket = Math.max(1, ...buckets.map((bucket) => bucket.count));
-  const bibleVisits = activePeople.filter((person) => person.bible_study && visitedIds.has(person.id)).length;
   const metrics = [
-    { label: "Recorded visits", value: periodVisits.length, detail: `${previousVisits.length} in the previous ${days} days`, icon: ClipboardList },
-    { label: "People visited", value: visitedIds.size, detail: "Distinct people in this period", icon: Users },
-    { label: "Bible studies visited", value: bibleVisits, detail: "Active Bible studies reached", icon: Activity },
-    { label: "Follow-ups due", value: followUps.length, detail: "Current priority, as of today", icon: CalendarDays },
+    { label: "Recorded visits", value: data?.visits ?? 0, detail: `${data?.previous ?? 0} in the previous ${days} days`, icon: ClipboardList },
+    { label: "People visited", value: data?.peopleVisited ?? 0, detail: "Distinct people in this period", icon: Users },
+    { label: "Bible studies visited", value: data?.bibleVisited ?? 0, detail: "Active Bible studies reached", icon: Activity },
+    { label: "Follow-ups due", value: data?.followupCount ?? 0, detail: "Current priority, as of today", icon: CalendarDays },
   ];
-  const statuses = ["available", "assigned", "completed"].map((status) => ({ status, count: matchingTerritories.filter((territory) => territory.status === status).length }));
+  const statuses = ["available", "assigned", "completed"].map(status => ({ status, count: data?.statuses[status] ?? 0 }));
+  const previous = data?.previous ?? 0;
   const csvRows = [
     ["Ministry report", `${from} to ${to}`], ["City", selectedCity ? cityOptions.get(selectedCity) ?? selectedCity : "All cities"],
     ["Metric", "Value"], ...metrics.map((metric) => [metric.label, String(metric.value)]),
-    ["Previous period visits", String(previousVisits.length)], ["Territories worked", String(worked)], ["Territories completed", String(completed)],
+    ["Previous period visits", String(previous)], ["Territories worked", String(worked)], ["Territories completed", String(completed)],
     [], ["Visit trend", "Visits"], ...buckets.map((bucket) => [bucket.label, String(bucket.count)]),
     [], ["Publisher", "Visits recorded or joined", "People assigned"], ...publisherRows.map((row) => [row.full_name, String(row.visits), String(row.assigned)]),
     [], ["Territory status", "Count"], ...statuses.map((row) => [row.status, String(row.count)]),
@@ -162,7 +122,7 @@ export default function ReportCache({ userId, role, params }: { userId: string; 
         </section>
         <section className="grid items-start gap-5 lg:grid-cols-2">
           <div className={panel}><h3 className="font-semibold">Follow-up priorities</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Current overdue People, regardless of the date range. Showing up to 12.</p>
-            {followUps.length === 0 ? <p className="mt-4 text-sm text-slate-500">No follow-ups due.</p> : <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">{followUps.slice(0, 12).map((person) => <Link key={person.id} href={`/contacts/${person.id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 hover:text-accent"><div><p className="text-sm font-medium">{person.contact_name}</p><p className="text-xs text-slate-500">Last visit {person.lastVisited ? formatDate(person.lastVisited) : "not recorded"}</p></div><span className={`rounded-full px-2 py-1 text-xs ${followUpColorClasses[person.status.color]}`}>{person.status.label}</span></Link>)}</div>}
+            {followUps.length === 0 ? <p className="mt-4 text-sm text-slate-500">No follow-ups due.</p> : <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">{followUps.slice(0, 12).map((person) => <Link key={person.id} href={`/contacts/${person.id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 hover:text-accent"><div><p className="text-sm font-medium">{person.contact_name}</p><p className="text-xs text-slate-500">Last visit {person.lastVisited ? formatDate(person.lastVisited) : "not recorded"}</p></div><span className={`rounded-full px-2 py-1 text-xs ${followUpColorClasses[person.color]}`}>{({ red: "Follow-up: 1+ year", orange: "Follow-up: 6+ months", yellow: "Follow-up: 2+ months" })[person.color]}</span></Link>)}</div>}
           </div>
           <div className={panel}><div className="flex items-center gap-2"><MapIcon size={19} className="text-accent" /><h3 className="font-semibold">Territory progress</h3></div><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Current status and activity in the selected period.</p>
             <div className="mt-4 grid grid-cols-3 gap-2">{statuses.map((status) => <div key={status.status} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xl font-bold">{status.count}</p><p className="text-xs capitalize text-slate-500 dark:text-slate-400">{status.status}</p></div>)}</div>

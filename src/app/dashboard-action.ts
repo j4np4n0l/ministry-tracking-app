@@ -1,7 +1,5 @@
 "use server";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import { collectPages } from "@/lib/supabase/collect-pages";
-import { getFollowUpStatus } from "@/lib/follow-up-status";
 function getRecentMonths() {
   const now = new Date();
   return Array.from({ length: 6 }, (_, index) => {
@@ -31,38 +29,27 @@ export async function loadDashboard(expectedUserId: string) {
     { count: peopleCount, error: peopleError },
     { count: visitCount, error: visitCountError },
     { count: publisherCount, error: publisherError },
-    activityResults,
+    { data: activityResults, error: activityError },
     { data: recentVisits, error: recentVisitsError },
-    { data: peopleForFollowUp, error: followUpPeopleError },
+    { data: overdueFollowUpCount, error: followUpPeopleError },
   ] = await Promise.all([
     supabase.from("contacts").select("*", { count: "exact", head: true }).eq("is_archived", false),
     supabase.from("visits").select("*", { count: "exact", head: true }),
     supabase.from("profiles").select("id", { count: "exact", head: true }).neq("role", "circuit_overseer").eq("is_active", true),
-    Promise.all(months.map((month) => supabase.from("visits")
-      .select("id", { count: "exact", head: true })
-      .gte("date_visited", `${month.key}-01`)
-      .lt("date_visited", nextMonthStart(month.key)))),
+    supabase.rpc("dashboard_monthly_visits", { p_start: months[0].key + "-01", p_end: nextMonthStart(months[months.length - 1].key) }),
     supabase
       .from("visits")
       .select("id, date_visited, topic, contacts ( id, contact_name, city )")
       .order("date_visited", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(5),
-    collectPages((from, to) => supabase.from("contacts")
-      .select("id, bible_study, interest_status, created_at, date_recorded, visits(date_visited)")
-      .eq("is_archived", false).order("id")
-      .order("date_visited", { referencedTable: "visits", ascending: false })
-      .limit(1, { referencedTable: "visits" }).range(from, to)),
+    supabase.rpc("dashboard_followup_count", {
+      p_today: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
+    }),
   ]);
 
-  const overdueFollowUpCount = (peopleForFollowUp ?? []).filter((person) =>
-    getFollowUpStatus({
-      ...person,
-      last_visited: person.visits?.[0]?.date_visited ?? null,
-    }).isOverdue
-  ).length;
-
-  const monthlyActivity = months.map((month, index) => ({ ...month, count: activityResults[index].count ?? 0 }));
+  const counts = new Map<string, number>((activityResults ?? []).map((row: { month: string; total: number }) => [row.month.slice(0, 7), row.total]));
+  const monthlyActivity = months.map(month => ({ ...month, count: counts.get(month.key) ?? 0 }));
   const maxMonthlyVisits = Math.max(...monthlyActivity.map((month) => month.count), 1);
 
 
@@ -70,8 +57,8 @@ export async function loadDashboard(expectedUserId: string) {
     peopleCount: peopleError ? null : peopleCount ?? 0,
     visitCount: visitCountError ? null : visitCount ?? 0,
     publisherCount: publisherError ? null : publisherCount ?? 0,
-    overdueFollowUpCount: followUpPeopleError ? null : overdueFollowUpCount,
-    monthlyActivity, maxMonthlyVisits, activityError: activityResults.some((result) => Boolean(result.error)),
+    overdueFollowUpCount: followUpPeopleError ? null : Number(overdueFollowUpCount ?? 0),
+    monthlyActivity, maxMonthlyVisits, activityError: Boolean(activityError),
     recentVisits: recentVisitsError ? null : recentVisits ?? [],
   };
 }

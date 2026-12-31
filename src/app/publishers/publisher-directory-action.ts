@@ -1,7 +1,6 @@
 "use server";
 
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import { collectPages } from "@/lib/supabase/collect-pages";
 import type { PublisherSummary } from "./publishers-directory";
 
 export async function loadPublisherDirectory(expectedUserId: string) {
@@ -13,14 +12,10 @@ export async function loadPublisherDirectory(expectedUserId: string) {
   const cutoff = new Date();
   cutoff.setUTCDate(cutoff.getUTCDate() - 30);
   const thirtyDaysAgo = cutoff.toISOString().slice(0, 10);
-  const [publishersResult, groupsResult, contactsResult, visitsResult] = await Promise.all([
+  const [publishersResult, groupsResult, countsResult] = await Promise.all([
     supabase.from("profiles").select("id, full_name, group_id, role, photo_path").eq("is_active", true).order("full_name"),
     supabase.from("groups").select("id, name").order("name"),
-    collectPages((from, to) => supabase.from("contacts").select("id, assigned_publisher_id")
-      .eq("is_archived", false).not("assigned_publisher_id", "is", null).order("id").range(from, to)),
-    collectPages((from, to) => supabase.from("visits")
-      .select("id, date_visited, assigned_publisher_id, visit_participants(publisher_id)")
-      .gte("date_visited", thirtyDaysAgo).order("id").range(from, to)),
+    supabase.rpc("publisher_activity_counts", { p_since: thirtyDaysAgo }),
   ]);
 
   const loadError = publishersResult.error || groupsResult.error;
@@ -30,40 +25,18 @@ export async function loadPublisherDirectory(expectedUserId: string) {
   const publishers = (publishersResult.data ?? []).filter((p) => profile.role === "admin" || p.role !== "circuit_overseer");
   const groups = groupsResult.data ?? [];
   const groupNames = new Map(groups.map((group) => [group.id, group.name]));
-  const assignedPeopleCounts = new Map<string, number>();
-  for (const person of contactsResult.data ?? []) {
-    if (person.assigned_publisher_id) assignedPeopleCounts.set(person.assigned_publisher_id, (assignedPeopleCounts.get(person.assigned_publisher_id) ?? 0) + 1);
-  }
-
-  const activityByPublisher = new Map<string, { visitsLast30Days: number }>();
-  const countedPublishersByVisit = new Map<string, Set<string>>();
-  const addVisitActivity = (publisherId: string | null, visitId: string, dateVisited: string) => {
-    if (!publisherId) return;
-    const counted = countedPublishersByVisit.get(visitId) ?? new Set<string>();
-    if (counted.has(publisherId)) return;
-    counted.add(publisherId);
-    countedPublishersByVisit.set(visitId, counted);
-
-    const summary = activityByPublisher.get(publisherId) ?? { visitsLast30Days: 0 };
-    if (dateVisited >= thirtyDaysAgo) summary.visitsLast30Days += 1;
-    activityByPublisher.set(publisherId, summary);
-  };
-  for (const visit of visitsResult.data ?? []) {
-    addVisitActivity(visit.assigned_publisher_id, visit.id, visit.date_visited);
-    for (const participant of visit.visit_participants ?? [])
-      addVisitActivity(participant.publisher_id, visit.id, visit.date_visited);
-  }
-
+  type Counts = { publisher_id: string; assigned_people: number; visits_last_30_days: number };
+  const counts = new Map<string, Counts>((countsResult.data as Counts[] | null ?? []).map(row => [row.publisher_id, row]));
   const summaries: PublisherSummary[] = publishers.map((publisher) => ({
     id: publisher.id,
     full_name: publisher.full_name,
     photo_path: publisher.photo_path ?? null,
     role: publisher.role,
     group_name: publisher.group_id ? groupNames.get(publisher.group_id) ?? null : null,
-    assigned_people: assignedPeopleCounts.get(publisher.id) ?? 0,
-    visits_last_30_days: activityByPublisher.get(publisher.id)?.visitsLast30Days ?? 0,
+    assigned_people: counts.get(publisher.id)?.assigned_people ?? 0,
+    visits_last_30_days: counts.get(publisher.id)?.visits_last_30_days ?? 0,
   }));
 
-  if (loadError || contactsResult.error || visitsResult.error) throw new Error("Publisher information could not be loaded.");
+  if (loadError || countsResult.error) throw new Error("Publisher information could not be loaded.");
   return { publishers: summaries, groups, canManageGroups: profile.role === "admin", canCreateAdmin: profile.role === "admin" };
 }
