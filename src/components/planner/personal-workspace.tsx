@@ -68,10 +68,6 @@ function EntryEditor({ ownerId, entry, kind: initialKind, person, defaultDate, o
       : await client.from("personal_entries").insert({ ...values, owner_id: ownerId });
     setBusy(false);
     if (result.error) { setError(result.error.message); return; }
-    if (kind === "reminder") {
-      await client.rpc("sync_personal_reminders");
-      window.dispatchEvent(new Event("personal-reminder-updated"));
-    }
     onSaved(); onClose();
   }
   return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>

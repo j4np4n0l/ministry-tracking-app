@@ -25,7 +25,6 @@ import {
   CircleUserRound,
   BookOpen,
 } from "lucide-react";
-import NotificationBell from "@/components/notification-bell";
 import ProfileAvatar from "@/components/profile-avatar";
 import { roleLabel } from "@/lib/role-label";
 import { MessageSquarePlus } from "lucide-react";
@@ -93,7 +92,6 @@ export default function AppShell({
     return () => timers.forEach(window.clearTimeout);
   }, [pathname, router]);
   const supabase = createClient();
-  const isAdmin = role === "admin";
 
   const initialDark =
     initialThemeMode === "dark" ||
@@ -108,7 +106,6 @@ export default function AppShell({
   const [mode, setMode] = useState<ThemeMode>(initialThemeMode);
   const accentColor = colors[theme] || initialAccentColor;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [pendingDeletionCount, setPendingDeletionCount] = useState(0);
   const [congregationPhoto, setCongregationPhoto] = useState(initialCongregationPhoto);
   const [congregationName, setCongregationName] = useState(initialCongregationName);
 
@@ -141,52 +138,6 @@ export default function AppShell({
       void supabase.removeChannel(channel);
     };
   }, [supabase]);
-
-  useEffect(() => {
-    if (!isAdmin) {
-      return;
-    }
-
-    let mounted = true;
-
-    async function loadPendingCount() {
-      const { count, error } = await supabase
-        .from("deletion_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending");
-
-      if (!mounted) return;
-
-      if (error) {
-        console.error("Unable to load pending deletion count:", error.message);
-        return;
-      }
-
-      setPendingDeletionCount(count ?? 0);
-    }
-
-    loadPendingCount();
-
-    const channel = supabase
-      .channel("pending-deletion-notifications")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "deletion_requests",
-        },
-        () => {
-          loadPendingCount();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      mounted = false;
-      supabase.removeChannel(channel);
-    };
-  }, [isAdmin, supabase]);
 
   const applyTheme = useCallback((nextMode: ThemeMode, nextColors: { light: string; dark: string }) => {
     const isDark =
@@ -264,21 +215,10 @@ export default function AppShell({
       : pathname.startsWith(href);
   }
 
-  function NotificationBadge() {
-    if (!isAdmin || pendingDeletionCount === 0) return null;
-
-    return (
-      <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white">
-        {pendingDeletionCount > 99 ? "99+" : pendingDeletionCount}
-      </span>
-    );
-  }
-
   function renderNavigation() {
     return navigation.map((item) => {
       const Icon = item.icon;
       const active = isActive(item.href);
-      const showBadge = item.href === "/settings" && isAdmin;
 
       return (
         <Link
@@ -300,7 +240,6 @@ export default function AppShell({
           <span>{item.name}</span>
           <NavigationPending />
 
-          {showBadge && <NotificationBadge />}
         </Link>
       );
     });
@@ -406,7 +345,6 @@ export default function AppShell({
               {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
             </button>
 
-            <NotificationBell />
 
             <Link
               href="/settings"

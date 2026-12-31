@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
-  if (["/api/notifications/cleanup", "/manifest.webmanifest", "/.well-known/assetlinks.json", "/sw.js", "/mobile-offline.html"].includes(request.nextUrl.pathname)) return NextResponse.next();
+  if (["/manifest.webmanifest", "/.well-known/assetlinks.json", "/sw.js", "/mobile-offline.html"].includes(request.nextUrl.pathname)) return NextResponse.next();
   return await updateSession(request);
 }
 

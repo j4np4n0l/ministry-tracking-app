@@ -56,7 +56,6 @@ export const sections = [
     action: "Open Personal Planner",
     steps: [
       "Use the calendar to review recorded activities. Add personal notes or reminders to organize your own ministry.",
-      "Follow-Up Notifications lists your assigned People who are yellow, orange or red. Open a name to view the person, mark notifications read, clear them, or disable notifications on this device. Your notification choices are saved for your account on this device.",
       "Personal notes are private to your account. Avoid putting sensitive information in shared visit notes unless it is needed for ministry coordination.",
     ],
   },
@@ -66,7 +65,7 @@ export const sections = [
     action: "Open Reports",
     steps: [
       "Choose a date range and available filters to review ministry summaries.",
-      "Elders can review the full Activity log and pending approvals. Other users may see only their own activity. Notifications let you know about relevant updates and reviewed requests.",
+      "Elders can review the full Activity log and pending approvals. Other users may see only their own activity.",
     ],
   },
   {
@@ -112,12 +111,11 @@ export const taglishSteps: string[][] = [
   ],
   [
     "Gamitin ang calendar para makita ang recorded activities. Magdagdag ng personal notes o reminders para ma-organize ang sarili mong ministry.",
-    "Sa Follow-Up Notifications, makikita ang assigned People mo na yellow, orange o red. Piliin ang name para buksan ang person, mark as read, clear, o i-disable ang notifications sa device na ito. Naka-save sa device ang notification choices ng account mo.",
     "Private sa account mo ang personal notes. Iwasang maglagay ng sensitive information sa shared visit notes kung hindi kailangan sa ministry coordination."
   ],
   [
     "Piliin ang date range at available filters para makita ang ministry summaries.",
-    "Puwedeng tingnan ng elders ang full Activity log at pending approvals. Sa ibang users, maaaring sariling activity lang ang makita. Makikita sa notifications ang relevant updates at reviewed requests."
+    "Puwedeng tingnan ng elders ang full Activity log at pending approvals. Sa ibang users, maaaring sariling activity lang ang makita."
   ],
   [
     "Tingnan ang profile at group mo, i-edit ang details, at ayusin ang personal appearance settings. Ang publisher profile changes ay maaaring mangailangan ng approval ng elder.",
