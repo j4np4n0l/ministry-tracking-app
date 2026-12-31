@@ -198,14 +198,14 @@ export default function PersonalWorkspace({ ownerId, person }: { ownerId: string
         {days.map((d) => {
           const key = dateString(d), count = activities.filter((a) => a.date === key).length + entries.filter((e) => e.entry_date === key).length;
           return <button key={key} type="button" onClick={() => { setSelectedDay(key); if (d.getMonth() !== month.getMonth()) setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }} aria-pressed={selectedDay === key}
-            className={`min-h-12 rounded-lg border p-1 text-sm sm:min-h-16 ${selectedDay === key ? "border-accent bg-accent text-white" : "border-slate-100 dark:border-slate-800"} ${d.getMonth() !== month.getMonth() ? "opacity-40" : ""}`}>
+            className={`min-h-12 rounded-lg border p-1 text-sm sm:min-h-16 ${selectedDay === key ? "border-accent bg-accent-soft text-accent" : "border-slate-100 dark:border-slate-800"} ${d.getMonth() !== month.getMonth() ? "opacity-40" : ""}`}>
             {d.getDate()}{count > 0 && <span className="mx-auto mt-1 block w-fit rounded-full bg-accent px-1.5 text-[10px] text-white">{count}</span>}
           </button>;
         })}
       </div>
       <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800"><h4 className="text-sm font-semibold">{pretty(selectedDay)}</h4>
         <ul className="mt-2 space-y-2 text-sm">
-          {dayActivities.map((a) => <li key={`${a.kind}-${a.id}`}><Link className="text-accent hover:underline" href={a.href}>{a.label}</Link></li>)}
+          {dayActivities.map((a) => <li key={`${a.kind}-${a.id}`}><Link className="font-medium text-slate-900 hover:underline dark:text-white" href={a.href}>{a.label}</Link></li>)}
           {dayEntries.map((e) => <li key={e.id} className="text-slate-600 dark:text-slate-300">Private {e.kind === "note" ? "Note" : "Reminder"} · {e.title}</li>)}
           {!dayActivities.length && !dayEntries.length && <li className="text-slate-500">No activity for this date.</li>}
         </ul>
