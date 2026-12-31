@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleMarker, MapContainer, Polygon, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { DeviceLocationLayer, useDeviceLocation } from "@/components/maps/device-location";
 import { SharedLocationMarkers, useSharedLocations } from "@/components/maps/live-location-sharing";
@@ -16,6 +16,20 @@ export type MapPerson = {
 };
 export type MapTerritory = { id: string; name: string; boundary_geojson: unknown };
 type Viewport = { zoom: number; bounds: MapBounds };
+
+type DetailEntry = { key: string; bounds: MapBounds; data: MapData; savedAt: number };
+
+function containsBounds(outer: MapBounds, inner: MapBounds) {
+  return outer.south <= inner.south && outer.north >= inner.north
+    && outer.west <= inner.west && outer.east >= inner.east;
+}
+
+function paddedBounds(bounds: MapBounds): MapBounds {
+  const lat = (bounds.north - bounds.south) * 0.5;
+  const lng = (bounds.east - bounds.west) * 0.5;
+  return { south: Math.max(-90, bounds.south-lat), north: Math.min(90, bounds.north+lat),
+    west: Math.max(-180, bounds.west-lng), east: Math.min(180, bounds.east+lng) };
+}
 
 function MapController({ overview, fitKey, onView }: { overview: MapData | null; fitKey: string; onView: (view: Viewport) => void }) {
   const map = useMap();
@@ -58,6 +72,14 @@ function ClusterMarker({ cluster, name }: { cluster: MapData["clusters"][number]
   </CircleMarker>;
 }
 
+const TerritoryBoundaries = memo(function TerritoryBoundaries({ territories }: { territories: MapTerritory[] }) {
+  const polygons = useMemo(() => territories.flatMap(t => getBoundaryPolygons(t.boundary_geojson)
+    .map((polygon,index) => ({ t, polygon, index }))), [territories]);
+  return <>{polygons.map(({t,polygon,index}) => <Polygon key={`${t.id}-${index}`} positions={polygon}
+    pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.08, weight: 2 }}>
+    <Tooltip sticky>{t.name}</Tooltip></Polygon>)}</>;
+});
+
 const legend = [
   ["blue", "Regular, under two months"], ["green", "Bible study, under two months"],
   ["yellow", "No visit for two months"], ["orange", "No visit for six months"],
@@ -68,8 +90,8 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
   const filterKey = JSON.stringify(filters);
   const stableFilters = useMemo(() => JSON.parse(filterKey) as MapFilters, [filterKey]);
   const [overview, setOverview] = useState<MapData | null>(null);
-  const [detail, setDetail] = useState<MapData | null>(null);
-  const [detailKey, setDetailKey] = useState("");
+  const [detail, setDetail] = useState<DetailEntry | null>(null);
+  const detailCache = useRef<DetailEntry[]>([]);
   const [view, setView] = useState<Viewport | null>(null);
   const [error, setError] = useState("");
   const [readyKey, setReadyKey] = useState("");
@@ -86,29 +108,53 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
   }, [userId, stableFilters, filterKey, retry]);
   useEffect(() => {
     if (!view || view.zoom < 14 || readyKey !== filterKey) return;
+    const cached = detailCache.current.find(entry => entry.key === filterKey
+      && Date.now() - entry.savedAt < 120_000 && containsBounds(entry.bounds, view.bounds));
+    if (cached) {
+      setDetail(cached);
+      return;
+    }
     let active = true;
     const timer = window.setTimeout(() => {
-      void loadPeopleMap(userId, stableFilters, view.bounds).then(data => {
-        if (active) { setDetail(data); setDetailKey(filterKey); setError(""); }
-      }).catch(() => { if (active) setError("Map pins could not be loaded. Try again."); });
-    }, 650);
+      void (async () => {
+        let bounds = paddedBounds(view.bounds);
+        let data = await loadPeopleMap(userId, stableFilters, bounds);
+        // A busy padded area may exceed the server's individual-pin limit.
+        if (!data.detail && active) {
+          bounds = view.bounds;
+          data = await loadPeopleMap(userId, stableFilters, bounds);
+        }
+        if (!active) return;
+        const entry = { key: filterKey, bounds, data, savedAt: Date.now() };
+        if (data.detail) {
+          detailCache.current = [entry, ...detailCache.current.filter(old =>
+            old.key === filterKey && Date.now() - old.savedAt < 120_000)].slice(0, 4);
+        }
+        setDetail(entry);
+        setError("");
+      })().catch(() => { if (active) setError("Map pins could not be loaded. Try again."); });
+    }, 180);
     return () => { active = false; window.clearTimeout(timer); };
   }, [view, userId, stableFilters, filterKey, readyKey, retry]);
-  const handleView = useCallback((next: Viewport) => { setDetail(null); setView(next); }, []);
+  const handleView = useCallback((next: Viewport) => { setView(next); }, []);
   const showingDetail = Boolean(view && view.zoom >= 14);
-  const data = showingDetail ? (detailKey === filterKey ? detail : null) : readyKey === filterKey ? overview : null;
+  const matchingDetail = detail && detail.key === filterKey && view
+    && containsBounds(detail.bounds, view.bounds) ? detail.data : null;
+  // Keep the overview visible until the requested detail is ready.
+  const data = showingDetail && matchingDetail ? matchingDetail : readyKey === filterKey ? overview : null;
   const territories = useMemo(() => overview?.territories ?? [], [overview]);
   const names = useMemo(() => new Map(territories.map(t => [t.id,t.name])), [territories]);
-  const polygons = useMemo(() => territories.flatMap(t => getBoundaryPolygons(t.boundary_geojson).map((polygon,index) => ({ t, polygon, index }))), [territories]);
   const locations = useMemo(() => {
     const groups = new Map<string, MapPerson[]>();
     for (const p of data?.people ?? []) {
       if (p.latitude === null || p.longitude === null) continue;
+      if (view && (p.latitude < view.bounds.south || p.latitude > view.bounds.north ||
+        p.longitude < view.bounds.west || p.longitude > view.bounds.east)) continue;
       const key = `${p.latitude}:${p.longitude}`;
       groups.set(key, [...(groups.get(key) ?? []), p]);
     }
     return Array.from(groups.entries());
-  }, [data]);
+  }, [data, view]);
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-x-4 gap-y-2 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
       {legend.map(([color,label]) => <span key={color} className="inline-flex items-center gap-2 text-xs">
@@ -132,8 +178,8 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
         <MapController overview={readyKey === filterKey ? overview : null} fitKey={filterKey} onView={handleView} />
         <DeviceLocationLayer device={device} />
         <SharedLocationMarkers locations={shared.locations} ownId={device.profile?.id} />
-        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={18} />
-        {polygons.map(({t,polygon,index}) => <Polygon key={`${t.id}-${index}`} positions={polygon} pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.08, weight: 2 }}><Tooltip sticky>{t.name}</Tooltip></Polygon>)}
+        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={18} updateWhenZooming={false} keepBuffer={4} />
+        <TerritoryBoundaries territories={territories} />
         {(data?.clusters ?? []).map(c => <ClusterMarker key={c.key} cluster={c} name={c.territory_id ? names.get(c.territory_id) : undefined} />)}
         {locations.map(([key, people]) => {
           const p = people[0], status = getFollowUpStatus(p);
