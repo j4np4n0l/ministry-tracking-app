@@ -3,6 +3,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+const MOVING_INTERVAL = 15_000;
+const HEARTBEAT_INTERVAL = 60_000;
+const MIN_MOVEMENT_METERS = 20;
+
+function distanceMeters(a: GeolocationCoordinates, b: GeolocationCoordinates) {
+  const radians = (value: number) => value * Math.PI / 180;
+  const lat = radians(b.latitude - a.latitude);
+  const lng = radians(b.longitude - a.longitude);
+  const h = Math.sin(lat / 2) ** 2 + Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(lng / 2) ** 2;
+  return 6_371_000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 type Sharing = { sharing: boolean; error: string; start: () => void; stop: () => Promise<void> };
 const SharingContext = createContext<Sharing | null>(null);
 
@@ -41,9 +53,16 @@ export function LocationSharingProvider({ children }: { children: ReactNode }) {
     setSharing(true);
     let latest: GeolocationCoordinates | null = null;
     let claimed = false;
+    let lastSent: GeolocationCoordinates | null = null;
+    let lastSentAt = 0;
+    let sending = false;
     const publish = () => {
       const point = latest;
-      if (!point || session.current !== id) return;
+      if (!point || session.current !== id || sending) return;
+      const elapsed = Date.now() - lastSentAt;
+      if (lastSent && elapsed < HEARTBEAT_INTERVAL &&
+        (elapsed < MOVING_INTERVAL || distanceMeters(lastSent, point) < MIN_MOVEMENT_METERS)) return;
+      sending = true;
       pending.current = pending.current.then(async () => {
         if (session.current !== id) return;
         const coordinates = {
@@ -54,7 +73,11 @@ export function LocationSharingProvider({ children }: { children: ReactNode }) {
         if (!claimed && failure?.code === "PGRST202") {
           ({ error: failure } = await client.rpc("share_live_location", coordinates));
         }
-        if (!failure) claimed = true;
+        if (!failure) {
+          claimed = true;
+          lastSent = point;
+          lastSentAt = Date.now();
+        }
         if (failure && session.current === id) {
           setError(failure.message.includes("another tab") ? failure.message : "Could not share your location.");
           void stop();
@@ -64,7 +87,7 @@ export function LocationSharingProvider({ children }: { children: ReactNode }) {
           setError("Could not share your location.");
           void stop();
         }
-      });
+      }).finally(() => { sending = false; });
     };
     watch.current = navigator.geolocation.watchPosition(({ coords }) => {
       const first = !latest;
@@ -75,6 +98,7 @@ export function LocationSharingProvider({ children }: { children: ReactNode }) {
       setError(failure.code === 1 ? "Allow location access in your browser to share." : "Could not get your location.");
       if (failure.code === 1) void stop();
     }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    // Check movement locally; only qualifying changes or heartbeats reach Supabase.
     timer.current = window.setInterval(publish, 5000);
   }, [client, stop]);
 

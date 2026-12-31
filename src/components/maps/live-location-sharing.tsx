@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Marker, Popup } from "react-leaflet";
 import { createClient } from "@/lib/supabase/client";
 import { profileMapIcon } from "./device-location";
@@ -14,19 +14,48 @@ export function useSharedLocations() {
   const client = useMemo(() => createClient(), []);
   const [locations, setLocations] = useState<SharedLocation[]>([]);
   const [error, setError] = useState("");
+  const inFlight = useRef(false);
+  const lastRefresh = useRef(0);
   const refresh = useCallback(async () => {
-    const { data, error: failure } = await client.rpc("list_live_locations");
-    if (failure) { setError("Live locations are unavailable. Check the database update."); return; }
-    setError("");
-    setLocations((data ?? []) as SharedLocation[]);
+    if (document.visibilityState !== "visible" || inFlight.current) return;
+    inFlight.current = true;
+    lastRefresh.current = Date.now();
+    try {
+      const { data, error: failure } = await client.rpc("list_live_locations");
+      if (failure) { setError("Live locations are unavailable. Check the database update."); return; }
+      setError("");
+      const next = (data ?? []) as SharedLocation[];
+      setLocations(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+    } catch {
+      setError("Live locations are unavailable. Please try again.");
+    } finally {
+      inFlight.current = false;
+    }
   }, [client]);
   useEffect(() => {
+    let connected = false;
+    let eventTimer: number | undefined;
     const initial = window.setTimeout(() => { void refresh(); }, 0);
-    const poll = window.setInterval(() => { void refresh(); }, 10000);
+    const poll = window.setInterval(() => {
+      // Expire stale markers locally even if a delete event was missed.
+      setLocations(previous => previous.filter(location => Date.now() - Date.parse(location.updated_at) < 90_000));
+      if (Date.now() - lastRefresh.current >= (connected ? 60_000 : 30_000)) void refresh();
+    }, 30_000);
     const channel = client.channel("people-live-locations")
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_locations" }, () => { void refresh(); })
-      .subscribe();
-    return () => { window.clearTimeout(initial); window.clearInterval(poll); void client.removeChannel(channel); };
+      .on("postgres_changes", { event: "*", schema: "public", table: "live_locations" }, () => {
+        if (eventTimer !== undefined) window.clearTimeout(eventTimer);
+        eventTimer = window.setTimeout(() => { void refresh(); }, 1000);
+      })
+      .subscribe(status => { connected = status === "SUBSCRIBED"; });
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(poll);
+      if (eventTimer !== undefined) window.clearTimeout(eventTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      void client.removeChannel(channel);
+    };
   }, [client, refresh]);
   return { locations, error };
 }
