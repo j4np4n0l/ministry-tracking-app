@@ -48,7 +48,7 @@ export const sections = [
     action: "Open Publishers",
     steps: [
       "Search for a publisher and select their name to view their profile, assigned People and visit history, subject to your access.",
-      "Use Groups to view group membership. Elders can manage publisher accounts and group assignments according to their permissions.",
+      "Use Groups, next to Publishers in the menu, to view group membership. Elders can manage publisher accounts and group assignments according to their permissions.",
     ],
   },
   {
@@ -109,7 +109,7 @@ export const taglishSteps: string[][] = [
   ],
   [
     "Hanapin ang publisher at piliin ang name para makita ang profile, assigned People at visit history, depende sa access mo.",
-    "Gamitin ang Groups para makita ang group membership. Puwedeng mag-manage ang elders ng publisher accounts at group assignments ayon sa permissions nila."
+    "Gamitin ang Groups sa tabi ng Publishers para makita ang group membership. Puwedeng mag-manage ang elders ng publisher accounts at group assignments ayon sa permissions nila."
   ],
   [
     "Gamitin ang calendar para makita ang recorded activities. Magdagdag ng personal notes o reminders para ma-organize ang sarili mong ministry.",

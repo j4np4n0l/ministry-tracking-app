@@ -29,14 +29,15 @@ import ProfileAvatar from "@/components/profile-avatar";
 import { roleLabel } from "@/lib/role-label";
 import { MessageSquarePlus } from "lucide-react";
 import UserPresence from "@/components/user-presence";
+import NavigationLoading from "@/components/navigation-loading";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "People", href: "/contacts", icon: Users },
   { name: "Visits", href: "/visits", icon: ClipboardList },
   { name: "Publishers", href: "/publishers", icon: UserRound },
-  { name: "Territories", href: "/territories", icon: Map },
   { name: "Groups", href: "/groups", icon: UsersRound },
+  { name: "Territories", href: "/territories", icon: Map },
   { name: "Reports", href: "/reports", icon: BarChart3 },
   { name: "Activity", href: "/activity", icon: ScrollText },
   { name: "Personal Planner", href: "/planner", icon: NotebookPen },
@@ -47,7 +48,7 @@ const navigation = [
 
 function NavigationPending() {
   const { pending } = useLinkStatus();
-  return <span aria-hidden className={`ml-auto h-2 w-2 rounded-full bg-current ${pending ? "animate-pulse" : "invisible"}`} />;
+  return pending ? <NavigationLoading delayed /> : null;
 }
 
 type ThemeMode = "light" | "dark" | "system";

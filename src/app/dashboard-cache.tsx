@@ -1,21 +1,11 @@
 "use client";
 import { schedulePageRefresh } from "@/lib/people-device-cache";
 import { startTransition, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowUpRight, CalendarDays, ClipboardList, TrendingUp, UserRound, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, TrendingUp, UserRound, Users } from "lucide-react";
 import { roleLabel } from "@/lib/role-label";
 import { directoryRevision, readPageSnapshot, writePageSnapshot } from "@/lib/people-device-cache";
 import { loadDashboard } from "./dashboard-action";
 type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
-function formatVisitDate(dateString: string) {
-  return new Date(`${dateString}T00:00:00`).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-
 export default function DashboardCache({ userId, fullName, role }: { userId: string; fullName: string; role: string }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState("");
@@ -25,7 +15,7 @@ export default function DashboardCache({ userId, fullName, role }: { userId: str
     let active = true;
     let cancelRefresh = () => {};
     let pending = false;
-    const key = `${userId}:${role}`;
+    const key = `${userId}:${role}:v2`;
     async function sync() {
       if (!active || pending) return;
       pending = true;
@@ -176,47 +166,7 @@ export default function DashboardCache({ userId, fullName, role }: { userId: str
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-5 dark:border-slate-800">
-            <div>
-              <h3 className="font-semibold">Recent visits</h3>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">The latest ministry activity recorded</p>
-            </div>
-            <Link href="/visits" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
-              All visits <ArrowUpRight size={16} />
-            </Link>
-          </div>
-          {data.recentVisits === null ? (
-            <p className="p-6 text-sm text-red-700 dark:text-red-300">Recent visits could not be loaded. Please refresh the page.</p>
-          ) : data.recentVisits?.length ? (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {data.recentVisits.map((visit) => {
-                const person = Array.isArray(visit.contacts) ? visit.contacts[0] : visit.contacts;
-                return (
-                  <li key={visit.id} className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <Link href={person ? `/contacts/${person.id}` : "/visits"} className="font-medium hover:text-accent">
-                        {person?.contact_name ?? "Unknown person"}
-                      </Link>
-                      <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                        {[visit.topic, person?.city].filter(Boolean).join(" · ") || "No visit details"}
-                      </p>
-                    </div>
-                    <time dateTime={visit.date_visited} className="shrink-0 text-sm text-slate-500 dark:text-slate-400">
-                      {formatVisitDate(visit.date_visited)}
-                    </time>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="px-6 py-10 text-center">
-              <p className="font-medium">No visits recorded yet</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Add a visit to see it in your activity overview.</p>
-              <Link href="/visits" className="mt-4 inline-flex text-sm font-medium text-accent hover:underline">Go to visits</Link>
-            </div>
-          )}
-        </section>
+
       </div>
   </>;
 }

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Pagination, usePagination } from "@/components/pagination";
 import { Activity, CalendarDays, Map as MapIcon, Users, UserRound, ClipboardList } from "lucide-react";
 import { followUpColorClasses } from "@/lib/follow-up-status";
 import { useSavedPage } from "@/lib/use-saved-page";
@@ -52,6 +53,7 @@ export default function ReportCache({ userId, role, params }: { userId: string; 
   const cityOptions = new Map((data?.cities ?? []).map(city => [city.key, city.name]));
   const followUps = data?.followups ?? [];
   const publisherRows = data?.publishers ?? [];
+  const publisherPage = usePagination(publisherRows, 10, `${from}:${to}:${selectedCity}`);
   const worked = data?.worked ?? 0;
   const completed = data?.completed ?? 0;
   const bucketByMonth = days > 62;
@@ -130,8 +132,10 @@ export default function ReportCache({ userId, role, params }: { userId: string; 
           </div>
         </section>
         <section className={panel}><div className="flex items-center gap-2"><UserRound size={19} className="text-accent" /><h3 className="font-semibold">Publisher activity</h3></div><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Visits recorded or joined in this period. A visit can count for multiple publishers.</p>
-          <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-700"><tr><th className="py-2">Publisher</th><th className="py-2 text-right">Visits</th><th className="py-2 text-right">People assigned</th></tr></thead><tbody>{publisherRows.map((row) => <tr key={row.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800"><td className="py-3"><Link href={`/publishers/${row.id}`} className="font-medium hover:text-accent">{row.full_name}</Link></td><td className="py-3 text-right">{row.visits}</td><td className="py-3 text-right">{row.assigned}</td></tr>)}</tbody></table></div>
-          {publisherRows.length === 0 && <p className="mt-3 text-sm text-slate-500">No publishers to display.</p>}
+          <div className="mt-4 overflow-x-auto print:hidden"><table className="w-full text-left text-sm"><thead className="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-700"><tr><th className="py-2">Publisher</th><th className="py-2 text-right">Visits</th><th className="py-2 text-right">People assigned</th></tr></thead><tbody>{publisherPage.items.map((row) => <tr key={row.id} className="border-b border-slate-100 last:border-0 dark:border-slate-800"><td className="py-3"><Link href={`/publishers/${row.id}`} className="font-medium hover:text-accent">{row.full_name}</Link></td><td className="py-3 text-right">{row.visits}</td><td className="py-3 text-right">{row.assigned}</td></tr>)}</tbody></table></div>
+          <table className="mt-4 hidden w-full text-left text-sm print:table"><thead><tr><th>Publisher</th><th>Visits</th><th>People assigned</th></tr></thead>
+            <tbody>{publisherRows.map(row => <tr key={row.id}><td className="py-2">{row.full_name}</td><td>{row.visits}</td><td>{row.assigned}</td></tr>)}</tbody></table>
+          {publisherRows.length === 0 ? <p className="mt-3 text-sm text-slate-500">No publishers to display.</p> : <div className="print:hidden"><Pagination {...publisherPage} /></div>}
         </section>
       </>}
     </div>
