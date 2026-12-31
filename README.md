@@ -41,8 +41,4 @@ npm run lint
 npm run build
 ```
 
-Notifications use a private local directory during development. On Vercel, connect a **private Vercel Blob store** and configure `BLOB_READ_WRITE_TOKEN` and a unique `CRON_SECRET`. The app uses Blob automatically on Vercel and schedules daily cleanup. No notification database table is required. Other hosts can set `APP_NOTIFICATION_STORAGE_DIR` to a private persistent directory. See the installation guide for production checks.
-
-To copy existing local notification read states to your private Blob store, set its token in `.env.local` and run `npm run notifications:transfer` locally. This uploads notification files to the configured store and leaves the originals unchanged.
-
 To package source without local environment files or app storage, run `npm run release:official`.

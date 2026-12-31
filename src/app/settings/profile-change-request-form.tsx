@@ -24,7 +24,7 @@ export default function ProfileChangeRequestForm({ publisherId, fullName, stored
     async function loadPending() {
       const { data, error: queryError } = await supabase.from("profile_change_requests").select("id, requested_full_name, created_at").eq("requested_by", publisherId).eq("status", "pending").maybeSingle();
       if (!mounted) return;
-      if (queryError) setError("Could not load profile change request status. Apply the notifications migration and try again.");
+      if (queryError) setError("Could not load profile change request status. Check the database setup and try again.");
       else setPending(data);
       setLoading(false);
     }

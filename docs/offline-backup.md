@@ -2,7 +2,7 @@
 
 Sign in as the installation owner and open Settings → Data Backup. Enter and confirm a unique passphrase of at least 12 characters, then download the encrypted `.mtrbackup` file. Keep the passphrase in a password manager and store a second copy of the file on an encrypted external drive. The passphrase cannot be recovered by the app.
 
-The archive includes application table data, private notes, account identifiers and basic account details, and objects from the three application photo buckets. It excludes Auth passwords, sessions, external notification files, Supabase project configuration and environment secrets. Store the original `PUBLISHER_PIN_ENCRYPTION_KEY` separately in a secure location. This is an application export, not a transaction-consistent PostgreSQL dump. Avoid changes while exporting. The browser limit is 150 MB of uncompressed data.
+The archive includes application table data, private notes, account identifiers and basic account details, and objects from the three application photo buckets. It excludes Auth passwords, sessions, Supabase project configuration and environment secrets. Store the original `PUBLISHER_PIN_ENCRYPTION_KEY` separately in a secure location. This is an application export, not a transaction-consistent PostgreSQL dump. Avoid changes while exporting. The browser limit is 150 MB of uncompressed data.
 
 ## Read the backup
 

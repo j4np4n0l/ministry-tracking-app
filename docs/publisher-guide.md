@@ -25,6 +25,6 @@ Open **User Guide** in the app menu for instructions and links to each feature. 
 
 Open [Settings](https://ministry-tracking-app.vercel.app/settings) to view your profile and group, change your appearance, or log out. Profile changes may need approval. Use [Feedback](https://ministry-tracking-app.vercel.app/feedback) to report a bug or request a feature.
 
-Use the notification bell for updates. Keep shared notes relevant and protect people's personal information. For account or permission problems, contact your elder.
+Keep shared notes relevant and protect people's personal information. For account or permission problems, contact your elder.
 
 These links point to the current installation. If your congregation hosts its own copy, use the same menu items on its website.

@@ -61,8 +61,7 @@ function EntryEditor({ ownerId, entry, kind: initialKind, person, defaultDate, o
     setBusy(true); setError("");
     const reminderAt = kind === "reminder" ? new Date(`${day}T${time}:00`).toISOString() : null;
     const values = { kind, title: title.trim(), body: body.trim(), person_id: selected?.id ?? null,
-      entry_date: day || null, reminder_at: reminderAt, updated_at: new Date().toISOString(),
-      ...(entry && entry.reminder_at === reminderAt ? {} : { notified_at: null }) };
+      entry_date: day || null, reminder_at: reminderAt, updated_at: new Date().toISOString() };
     const result = entry
       ? await client.from("personal_entries").update(values).eq("id", entry.id).eq("owner_id", ownerId)
       : await client.from("personal_entries").insert({ ...values, owner_id: ownerId });
