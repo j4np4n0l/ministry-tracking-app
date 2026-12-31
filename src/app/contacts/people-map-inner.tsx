@@ -20,11 +20,16 @@ type Viewport = { zoom: number; bounds: MapBounds };
 function MapController({ overview, fitKey, onView }: { overview: MapData | null; fitKey: string; onView: (view: Viewport) => void }) {
   const map = useMap();
   const fitted = useRef("");
+  const lastView = useRef("");
   const report = useCallback(() => {
     const b = map.getBounds();
     const west = Math.max(-180, b.getWest()), east = Math.min(180, b.getEast());
     if (west > east) return;
-    onView({ zoom: map.getZoom(), bounds: { south: Math.max(-90,b.getSouth()), north: Math.min(90,b.getNorth()), west, east } });
+    const next = { zoom: map.getZoom(), bounds: { south: Math.max(-90,b.getSouth()), north: Math.min(90,b.getNorth()), west, east } };
+    const key = JSON.stringify(next);
+    if (lastView.current === key) return;
+    lastView.current = key;
+    onView(next);
   }, [map, onView]);
   useMapEvents({ moveend: report, zoomend: report });
   useEffect(() => {
@@ -86,7 +91,7 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
       void loadPeopleMap(userId, stableFilters, view.bounds).then(data => {
         if (active) { setDetail(data); setDetailKey(filterKey); setError(""); }
       }).catch(() => { if (active) setError("Map pins could not be loaded. Try again."); });
-    }, 250);
+    }, 650);
     return () => { active = false; window.clearTimeout(timer); };
   }, [view, userId, stableFilters, filterKey, readyKey, retry]);
   const handleView = useCallback((next: Viewport) => { setDetail(null); setView(next); }, []);
@@ -118,8 +123,12 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
       {(live.error || shared.error || device.error) && <p role="alert" className="mt-2 text-xs text-red-600">{live.error || shared.error || device.error}</p>}
     </section>
     {error && <p role="alert">{error} <button className="underline" onClick={() => setRetry(n => n+1)}>Retry</button></p>}
-    <div className="overflow-hidden rounded-2xl border dark:border-slate-800">
-      <MapContainer center={[12.8797,121.774]} zoom={6} maxZoom={18} preferCanvas scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
+    {!overview && !error && <div role="status" className="h-[560px] rounded-2xl bg-slate-100 p-4 dark:bg-slate-800">Loading map overview…</div>}
+    {overview && <div className="overflow-hidden rounded-2xl border dark:border-slate-800">
+      <MapContainer center={overview.bounds ? [overview.bounds.south, overview.bounds.west] : [12.8797,121.774]} zoom={overview.bounds && overview.bounds.south === overview.bounds.north && overview.bounds.west === overview.bounds.east ? 15 : 6}
+        bounds={overview.bounds && (overview.bounds.south !== overview.bounds.north || overview.bounds.west !== overview.bounds.east)
+          ? [[overview.bounds.south, overview.bounds.west], [overview.bounds.north, overview.bounds.east]] : undefined}
+        boundsOptions={{ padding: [32,32], maxZoom: 13 }} maxZoom={18} preferCanvas scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
         <MapController overview={readyKey === filterKey ? overview : null} fitKey={filterKey} onView={handleView} />
         <DeviceLocationLayer device={device} />
         <SharedLocationMarkers locations={shared.locations} ownId={device.profile?.id} />
@@ -139,7 +148,7 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
           </CircleMarker>;
         })}
       </MapContainer>
-    </div>
+    </div>}
     <p className="text-xs text-slate-500">{!data ? "Loading map results…" : data.detail
       ? `Showing ${data.people.length.toLocaleString()} people in this map area.`
       : `Showing ${data.clusters.reduce((n,c) => n+c.count,0).toLocaleString()} mapped people in groups. Zoom in for individual pins.`}</p>

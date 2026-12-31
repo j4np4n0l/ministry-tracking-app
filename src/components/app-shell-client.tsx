@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -79,15 +79,6 @@ export default function AppShell({
 }: AppShellProps) {
 
   const pathname = usePathname();
-  const router = useRouter();
-  useEffect(() => {
-    // Warm the most-used screens after the current page has settled.
-    const paths = ["/contacts", "/visits", "/"];
-    const timers = paths.map((path, index) => window.setTimeout(() => {
-      if (path !== pathname && document.visibilityState === "visible") router.prefetch(path);
-    }, 4000 + index * 1500));
-    return () => timers.forEach(window.clearTimeout);
-  }, [pathname, router]);
   const supabase = createClient();
 
   const initialDark =
@@ -222,8 +213,6 @@ export default function AppShell({
           key={item.href}
           href={item.href}
           prefetch={false}
-          onMouseEnter={() => router.prefetch(item.href)}
-          onFocus={() => router.prefetch(item.href)}
           onClick={() => setMobileMenuOpen(false)}
           style={active ? { backgroundColor: accentColor } : undefined}
           className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
