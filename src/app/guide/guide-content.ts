@@ -15,7 +15,7 @@ export const sections = [
     action: "Open People",
     steps: [
       "Switch between Map and List to find people. Search or filter and select a person to see their details and visit history.",
-      "Map View shows territory counts at the overview level. People without a linked territory appear in nearby groups. Zoom in to load individual pins in the visible area. Cluster colors reflect the most common follow-up color.",
+      "Map View shows territory counts at the overview level. People without a linked territory appear in nearby groups. Zoom in from the overview to show individual pins in the visible area. Cluster colors reflect the most common follow-up color.",
       "List View loads 20 people per page. The recent first page is saved on this device for faster reopening. Use a trusted device. Log out or clear the app cache to remove it. Use Refresh People to fetch the latest records.",
       "Choose Add Person to enter their name and location. Place the pin on the map and complete the available details. Territory links are based on the pin location.",
       "Use Record Visit from a person's details to add a visit. Under two months, regular people are blue and Bible studies are green. Any person becomes yellow at two months, orange at six months and red at one year. Not Interested stays gray. Without a visit, the Date Recorded is used.",
@@ -92,7 +92,7 @@ export const taglishSteps: string[][] = [
   [
     "Magpalit sa Map View at List View para maghanap ng tao. Gamitin ang search o filters, tapos piliin ang pangalan para makita ang details at visit history.",
     "Awtomatikong sine-save sa device ang recent copy ng People para mas mabilis buksan. Kasama rito ang names, addresses at map locations. Gumamit ng trusted device. Mag-log out o gamitin ang Clear Cache para alisin ang local copies. Piliin ang Refresh People para makuha ang latest records.",
-    "Sa Map View, makikita ang counts per territory. Ang walang linked territory ay naka-group ayon sa location. Mag-zoom in para makita ang individual pins sa visible area.",
+    "Sa Map View, makikita ang counts per territory. Ang walang linked territory ay naka-group ayon sa location. Mag-zoom in mula sa overview para makita ang individual pins sa visible area.",
     "Piliin ang Add Person para ilagay ang name at location. Ilagay ang pin sa map at kumpletuhin ang available details. Naka-base sa pin location ang Territory links.",
     "Gamitin ang Record Visit sa details ng person para magdagdag ng visit. Under two months, blue ang regular at green ang Bible Study. Pag two months, yellow; six months, orange; at one year, red para sa kahit sinong person. Gray pa rin ang Not Interested. Kung wala pang visit, Date Recorded ang basehan."
   ],

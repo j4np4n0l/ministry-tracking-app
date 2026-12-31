@@ -31,7 +31,9 @@ function paddedBounds(bounds: MapBounds): MapBounds {
     west: Math.max(-180, bounds.west-lng), east: Math.min(180, bounds.east+lng) };
 }
 
-function MapController({ overview, fitKey, onView }: { overview: MapData | null; fitKey: string; onView: (view: Viewport) => void }) {
+function MapController({ overview, fitKey, onView, onDefaultZoom }: {
+  overview: MapData | null; fitKey: string; onView: (view: Viewport) => void; onDefaultZoom: (zoom: number) => void;
+}) {
   const map = useMap();
   const fitted = useRef("");
   const lastView = useRef("");
@@ -54,9 +56,10 @@ function MapController({ overview, fitKey, onView }: { overview: MapData | null;
     if (bounds) points.push([bounds.south, bounds.west], [bounds.north, bounds.east]);
     else for (const t of overview.territories) points.push(...getBoundaryPolygons(t.boundary_geojson).flat(2));
     if (points.length === 2 && points[0][0] === points[1][0] && points[0][1] === points[1][1]) map.setView(points[0], 15);
-    else if (points.length > 1) map.fitBounds(points, { padding: [32,32], maxZoom: 13 });
+    else if (points.length > 1) map.fitBounds(points, { padding: [32,32], maxZoom: 13, animate: false });
+    onDefaultZoom(map.getZoom());
     report();
-  }, [overview, fitKey, map, report]);
+  }, [overview, fitKey, map, report, onDefaultZoom]);
   return null;
 }
 
@@ -93,6 +96,7 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
   const [detail, setDetail] = useState<DetailEntry | null>(null);
   const detailCache = useRef<DetailEntry[]>([]);
   const [view, setView] = useState<Viewport | null>(null);
+  const [defaultZoom, setDefaultZoom] = useState(13);
   const [error, setError] = useState("");
   const [readyKey, setReadyKey] = useState("");
   const [retry, setRetry] = useState(0);
@@ -107,7 +111,7 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
     return () => { active = false; window.clearTimeout(timer); };
   }, [userId, stableFilters, filterKey, retry]);
   useEffect(() => {
-    if (!view || view.zoom < 14 || readyKey !== filterKey) return;
+    if (!view || view.zoom <= defaultZoom || readyKey !== filterKey) return;
     const cached = detailCache.current.find(entry => entry.key === filterKey
       && Date.now() - entry.savedAt < 120_000 && containsBounds(entry.bounds, view.bounds));
     if (cached) {
@@ -117,9 +121,9 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
     let active = true;
     const timer = window.setTimeout(() => {
       void (async () => {
-        let bounds = paddedBounds(view.bounds);
+        let bounds = view.zoom >= 14 ? paddedBounds(view.bounds) : view.bounds;
         let data = await loadPeopleMap(userId, stableFilters, bounds);
-        // A busy padded area may exceed the server's individual-pin limit.
+        // Older database versions can return grouped results for dense areas.
         if (!data.detail && active) {
           bounds = view.bounds;
           data = await loadPeopleMap(userId, stableFilters, bounds);
@@ -135,13 +139,13 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
       })().catch(() => { if (active) setError("Map pins could not be loaded. Try again."); });
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [view, userId, stableFilters, filterKey, readyKey, retry]);
+  }, [view, defaultZoom, userId, stableFilters, filterKey, readyKey, retry]);
   const handleView = useCallback((next: Viewport) => { setView(next); }, []);
-  const showingDetail = Boolean(view && view.zoom >= 14);
+  const showingDetail = Boolean(view && view.zoom > defaultZoom);
   const matchingDetail = detail && detail.key === filterKey && view
     && containsBounds(detail.bounds, view.bounds) ? detail.data : null;
-  // Keep the overview visible until the requested detail is ready.
-  const data = showingDetail && matchingDetail ? matchingDetail : readyKey === filterKey ? overview : null;
+  // Never show overview clusters while zoomed in.
+  const data = showingDetail ? matchingDetail : readyKey === filterKey ? overview : null;
   const territories = useMemo(() => overview?.territories ?? [], [overview]);
   const names = useMemo(() => new Map(territories.map(t => [t.id,t.name])), [territories]);
   const locations = useMemo(() => {
@@ -175,23 +179,21 @@ export default function PeopleMapInner({ userId, filters }: { userId: string; fi
         bounds={overview.bounds && (overview.bounds.south !== overview.bounds.north || overview.bounds.west !== overview.bounds.east)
           ? [[overview.bounds.south, overview.bounds.west], [overview.bounds.north, overview.bounds.east]] : undefined}
         boundsOptions={{ padding: [32,32], maxZoom: 13 }} maxZoom={18} preferCanvas scrollWheelZoom style={{ height: 560, width: "100%", background: "#e5e7eb" }}>
-        <MapController overview={readyKey === filterKey ? overview : null} fitKey={filterKey} onView={handleView} />
+        <MapController overview={readyKey === filterKey ? overview : null} fitKey={filterKey} onView={handleView} onDefaultZoom={setDefaultZoom} />
         <DeviceLocationLayer device={device} />
         <SharedLocationMarkers locations={shared.locations} ownId={device.profile?.id} />
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={18} updateWhenZooming={false} keepBuffer={4} />
         <TerritoryBoundaries territories={territories} />
-        {(data?.clusters ?? []).map(c => <ClusterMarker key={c.key} cluster={c} name={c.territory_id ? names.get(c.territory_id) : undefined} />)}
-        {locations.map(([key, people]) => {
-          const p = people[0], status = getFollowUpStatus(p);
-          return <CircleMarker key={key} center={[p.latitude!,p.longitude!]} radius={people.length > 1 ? 13 : 9}
-            pathOptions={{ color: "white", weight: 2, fillColor: followUpColorHex[status.color], fillOpacity: 0.95 }}>
-            {people.length > 1 && <Tooltip permanent direction="center" className="people-cluster-count">{people.length}</Tooltip>}
-            <Popup><div className="max-h-48 space-y-2 overflow-y-auto">{people.map(person => <div key={person.id}>
-              <Link href={`/contacts/${person.id}`} className="font-semibold text-blue-700 hover:underline">{person.contact_name}</Link>
-              {person.city && <p className="text-xs">{person.city}</p>}
-              <p className="text-xs" style={{color: followUpColorHex[getFollowUpStatus(person).color]}}>{getFollowUpStatus(person).label}</p>
+        {(!showingDetail ? data?.clusters ?? [] : []).map(c => <ClusterMarker key={c.key} cluster={c} name={c.territory_id ? names.get(c.territory_id) : undefined} />)}
+        {locations.map(([, people]) => {
+          return people.map(person => <CircleMarker key={person.id} center={[person.latitude!,person.longitude!]} radius={9}
+            pathOptions={{ color: "white", weight: 2, fillColor: followUpColorHex[getFollowUpStatus(person).color], fillOpacity: 0.95 }}>
+            <Popup><div className="max-h-48 space-y-2 overflow-y-auto">{(person === people[people.length - 1] ? people : [person]).map(member => <div key={member.id}>
+              <Link href={`/contacts/${member.id}`} className="font-semibold text-blue-700 hover:underline">{member.contact_name}</Link>
+              {member.city && <p className="text-xs">{member.city}</p>}
+              <p className="text-xs" style={{color: followUpColorHex[getFollowUpStatus(member).color]}}>{getFollowUpStatus(member).label}</p>
             </div>)}</div></Popup>
-          </CircleMarker>;
+          </CircleMarker>);
         })}
       </MapContainer>
     </div>}
