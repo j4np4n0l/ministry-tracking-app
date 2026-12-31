@@ -141,7 +141,7 @@ export default function PersonalWorkspace({ ownerId, person }: { ownerId: string
     const start = dateString(month), end = dateString(new Date(month.getFullYear(), month.getMonth() + 1, 1));
     async function loadActivities() {
       const revision = directoryRevision();
-      const cacheKey = `${ownerId}:${start}`;
+      const cacheKey = `${ownerId}:${start}:v2`;
       const cached = await readPageSnapshot<Activity[]>("planner-calendar", cacheKey);
       if (!active) return;
       if (cached) setActivities(cached.data);
@@ -156,7 +156,7 @@ export default function PersonalWorkspace({ ownerId, person }: { ownerId: string
         if (visits.error || people.error) { setError("Could not load calendar activity."); return; }
         for (const v of visits.data ?? []) {
           const relation = v.contacts as unknown as { contact_name: string } | null;
-          result.push({ id: v.id, date: v.date_visited, label: `Visit · ${relation?.contact_name ?? "Person"}`, href: `/contacts/${v.contact_id}`, kind: "visit" });
+          result.push({ id: v.id, date: v.date_visited, label: `Visited · ${relation?.contact_name ?? "Person"}`, href: `/contacts/${v.contact_id}`, kind: "visit" });
         }
         for (const p of people.data ?? []) result.push({ id: p.id, date: p.date_recorded, label: `Person added · ${p.contact_name}`, href: `/contacts/${p.id}`, kind: "person" });
         if ((visits.data?.length ?? 0) < 1000 && (people.data?.length ?? 0) < 1000) break;

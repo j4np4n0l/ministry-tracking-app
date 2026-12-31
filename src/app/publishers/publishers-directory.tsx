@@ -17,6 +17,7 @@ export type PublisherSummary = {
   full_name: string;
   photo_path: string | null;
   role: string;
+  group_id: string | null;
   group_name: string | null;
   assigned_people: number;
   visits_last_30_days: number;
@@ -27,14 +28,15 @@ type Props = {
   groups: { id: string; name: string }[];
   canManageGroups: boolean;
   canCreateAdmin: boolean;
+  groupFilter: string;
+  onGroupFilterChange: (group: string) => void;
 };
 
 type CreatedCredentials = { full_name: string; login_name: string; pin: string };
 
-export default function PublishersDirectory({ publishers, groups, canManageGroups, canCreateAdmin }: Props) {
+export default function PublishersDirectory({ publishers, groups, canManageGroups, canCreateAdmin, groupFilter, onGroupFilterChange }: Props) {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [groupFilter, setGroupFilter] = useState("all");
   const [showCreate, setShowCreate] = useState(false);
   const [newFirstName, setNewFirstName] = useState("");
   const [newLastName, setNewLastName] = useState("");
@@ -53,7 +55,7 @@ export default function PublishersDirectory({ publishers, groups, canManageGroup
       if (publisher.role === "circuit_overseer") return false;
       const matchesSearch = !query || publisher.full_name.toLocaleLowerCase().includes(query);
       const matchesGroup = groupFilter === "all"
-        || (groupFilter === "ungrouped" ? !publisher.group_name : publisher.group_name === groupFilter);
+        || (groupFilter === "ungrouped" ? !publisher.group_id : publisher.group_id === groupFilter);
       return matchesSearch && matchesGroup;
     });
   }, [publishers, search, groupFilter]);
@@ -96,6 +98,7 @@ export default function PublishersDirectory({ publishers, groups, canManageGroup
     setNewGroupId("");
     setNewRole("publisher");
     setCreating(false);
+    if (!result.pending && newGroupId) onGroupFilterChange(newGroupId);
     invalidatePeopleCache();
     router.refresh();
   }
@@ -107,7 +110,7 @@ export default function PublishersDirectory({ publishers, groups, canManageGroup
           <h2 className="text-2xl font-bold tracking-tight">Publishers</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">A quick view of publisher groups, assigned People, and recent ministry activity.</p>
         </div>
-        {canManageGroups && <div className="flex flex-wrap gap-2 self-start"><Link href="/groups" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><UsersRound size={17} /> Manage groups</Link><button type="button" onClick={() => { setCreateError(""); setShowCreate(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"><Plus size={17} /> Add publisher</button></div>}
+        {canManageGroups && <div className="flex flex-wrap gap-2 self-start"><Link href="/groups" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><UsersRound size={17} /> Manage groups</Link><button type="button" onClick={() => { setCreateError(""); setNewGroupId(groups.some(group => group.id === groupFilter) ? groupFilter : ""); setShowCreate(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"><Plus size={17} /> Add publisher</button></div>}
       </header>
 
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">{notice}</p>}
@@ -136,10 +139,10 @@ export default function PublishersDirectory({ publishers, groups, canManageGroup
           </label>
           <label>
             <span className="sr-only">Filter publishers by group</span>
-            <select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900 sm:min-w-52">
+            <select value={groupFilter} onChange={(event) => onGroupFilterChange(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-accent dark:border-slate-700 dark:bg-slate-900 sm:min-w-52">
               <option value="all">All groups</option>
               <option value="ungrouped">Not in a group</option>
-              {groups.map((group) => <option key={group.id} value={group.name}>{group.name}</option>)}
+              {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>
           </label>
         </div>

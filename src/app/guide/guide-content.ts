@@ -47,6 +47,7 @@ export const sections = [
     href: "/publishers",
     action: "Open Publishers",
     steps: [
+      "Publishers opens with your own group selected when you belong to one. Choose All groups to see everyone. Add publisher starts with the selected group.",
       "Search for a publisher and select their name to view their profile, assigned People and visit history, subject to your access.",
       "Use Groups, next to Publishers in the menu, to view group membership. Elders can manage publisher accounts and group assignments according to their permissions.",
     ],
@@ -108,6 +109,7 @@ export const taglishSteps: string[][] = [
     "Buksan ang territory para makita ang boundary, related People at work history. Puwedeng mag-manage ng assignments at boundaries ang elders."
   ],
   [
+    "Sa Publishers, default ang sarili mong group kung may group ka. Piliin ang All groups para makita ang lahat. Sa Add publisher, selected na ang kasalukuyang group.",
     "Hanapin ang publisher at piliin ang name para makita ang profile, assigned People at visit history, depende sa access mo.",
     "Gamitin ang Groups sa tabi ng Publishers para makita ang group membership. Puwedeng mag-manage ang elders ng publisher accounts at group assignments ayon sa permissions nila."
   ],

@@ -10,6 +10,7 @@ type Directory = Awaited<ReturnType<typeof loadPublisherDirectory>>;
 
 export default function PublisherDirectoryCache({ userId, role }: { userId: string; role: string }) {
   const [data, setData] = useState<Directory | null>(null);
+  const [requestedGroup, setRequestedGroup] = useState("default");
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const refresh = useRef<() => void>(() => {});
@@ -17,7 +18,7 @@ export default function PublisherDirectoryCache({ userId, role }: { userId: stri
     let active = true;
     let cancelRefresh = () => {};
     let pending = false;
-    const key = `${userId}:${role}`;
+    const key = `${userId}:${role}:${requestedGroup}:v2`;
     async function sync() {
       if (!active || pending) return;
       pending = true;
@@ -25,7 +26,7 @@ export default function PublisherDirectoryCache({ userId, role }: { userId: stri
       setSyncing(true);
       setError("");
       try {
-        const result = await loadPublisherDirectory(userId);
+        const result = await loadPublisherDirectory(userId, requestedGroup);
         if (!active || revision !== directoryRevision()) return;
         startTransition(() => setData((previous) => previous && JSON.stringify(previous) === JSON.stringify(result) ? previous : result));
         void writePageSnapshot("publishers", key, result, revision);
@@ -47,10 +48,10 @@ export default function PublisherDirectoryCache({ userId, role }: { userId: stri
     const changed = () => { void sync(); };
     window.addEventListener("people-directory-changed", changed);
     return () => { cancelRefresh(); active = false; window.removeEventListener("people-directory-changed", changed); };
-  }, [userId, role]);
+  }, [userId, role, requestedGroup]);
   return <div className="space-y-4">
     <div className="flex justify-end"><button type="button" disabled={syncing} onClick={() => refresh.current()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700">Refresh Publishers</button></div>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    {data ? <PublishersDirectory {...data} /> : !error && <div className="h-40 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />}
+    {data ? <PublishersDirectory {...data} groupFilter={requestedGroup === "default" ? data.groupFilter : requestedGroup} onGroupFilterChange={setRequestedGroup} /> : !error && <div className="h-40 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />}
   </div>;
 }
