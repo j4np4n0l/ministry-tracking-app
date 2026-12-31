@@ -18,7 +18,6 @@ import PeopleMap from "./people-map";
 import { getFollowUpStatus, followUpColorClasses } from "@/lib/follow-up-status";
 import { Pagination } from "@/components/pagination";
 import { loadPeoplePage, type PeoplePage } from "./people-page-action";
-import type { PeopleDirectory } from "@/lib/supabase/people-directory";
 import { displayAgeRange } from "@/lib/age-range";
 
 type Contact = {
@@ -82,12 +81,10 @@ export default function ContactsList({ userId, initialPage, publishers }: Props)
   const [selection, setSelection] = useState({ key: filterKey, page: 1 });
   const page = selection.key === filterKey ? selection.page : 1;
   const [pageData, setPageData] = useState(initialPage);
-  const [mapData, setMapData] = useState<PeopleDirectory | null>(null);
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
   const requestKey = JSON.stringify([page, filterKey]);
   const loading = loadingKey === requestKey;
   const [error, setError] = useState("");
-  const [mapError, setMapError] = useState("");
   useEffect(() => {
     if (viewMode !== "list") return;
     if (page === 1 && !search && assignmentFilter === "all" && studyFilter === "all" && followUpFilter === "all") {
@@ -103,63 +100,15 @@ export default function ContactsList({ userId, initialPage, publishers }: Props)
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
   }, [userId, initialPage, page, search, assignmentFilter, studyFilter, followUpFilter, viewMode, requestKey]);
-  useEffect(() => {
-    if (viewMode !== "map" || mapData) return;
-    let active = true;
-    const controller = new AbortController();
-    void fetch("/api/people-directory", { cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        if (!response.ok || response.headers.get("X-Viewer-Id") !== userId) throw new Error("Map unavailable");
-        return await response.json() as PeopleDirectory;
-      })
-      .then(result => { if (active) { setMapData(result); setMapError(""); } })
-      .catch(() => { if (active) setMapError("Map data could not be loaded. Switch views and try again."); });
-    return () => { active = false; controller.abort(); };
-  }, [viewMode, mapData, userId]);
   const unfilteredFirstPage = page === 1 && !search && assignmentFilter === "all" && studyFilter === "all" && followUpFilter === "all";
   const visiblePage = unfilteredFirstPage ? initialPage : pageData;
-  const contacts = useMemo<Contact[]>(() => viewMode === "map" ? mapData?.contacts ?? [] : visiblePage.contacts, [viewMode, mapData, visiblePage]);
-  const territories = mapData?.territories ?? [];
-
-  // Original recorded dates preserve the order of imported People.
   const newestFirstContacts = useMemo(() =>
-    [...contacts].sort((a, b) => {
+    [...visiblePage.contacts].sort((a, b) => {
       const recordedA = a.date_recorded?.slice(0, 10) || a.created_at.slice(0, 10);
       const recordedB = b.date_recorded?.slice(0, 10) || b.created_at.slice(0, 10);
       return recordedB.localeCompare(recordedA) || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id);
-    }), [contacts]);
-
-  const filteredContacts = useMemo(() => {
-    if (viewMode === "list") return newestFirstContacts;
-    const query = search.trim().toLowerCase();
-
-    return newestFirstContacts.filter((contact) => {
-      const matchesSearch =
-        !query ||
-        [
-          contact.contact_name,
-          contact.city,
-          contact.province,
-          contact.address,
-          contact.publisher_name,
-        ].some((value) => value?.toLowerCase().includes(query));
-
-      const matchesAssignment = assignmentFilter === "all" || (assignmentFilter === "unassigned" && !contact.assigned_publisher_id) || (assignmentFilter === "assigned" && Boolean(contact.assigned_publisher_id));
-
-      const matchesStudy =
-        studyFilter === "all" ||
-        (studyFilter === "yes" && contact.bible_study) ||
-        (studyFilter === "no" && !contact.bible_study);
-
-      const isDue = getFollowUpStatus(contact).isOverdue;
-      const matchesFollowUp =
-        followUpFilter === "all" ||
-        (followUpFilter === "needs-follow-up" && isDue) ||
-        (followUpFilter === "not-due" && !isDue);
-
-      return matchesSearch && matchesAssignment && matchesStudy && matchesFollowUp;
-    });
-  }, [newestFirstContacts, search, assignmentFilter, studyFilter, followUpFilter, viewMode]);
+    }), [visiblePage]);
+  const filteredContacts = newestFirstContacts;
 
   const followUpCount = initialPage.stats.due;
   const pages = Math.max(1, Math.ceil(visiblePage.total / 20));
@@ -244,10 +193,10 @@ export default function ContactsList({ userId, initialPage, publishers }: Props)
 
       <section aria-label="People actions" className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
         <div role="group" aria-label="Choose People view" className="contents">
-          <button type="button" onClick={() => { setViewMode("list"); setMapData(null); setMapError(""); }} aria-pressed={viewMode === "list"} className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm ${viewMode === "list" ? "border-accent bg-accent text-white" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}>
+          <button type="button" onClick={() => { setViewMode("list"); }} aria-pressed={viewMode === "list"} className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm ${viewMode === "list" ? "border-accent bg-accent text-white" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}>
             <List size={16} className="shrink-0" /> List View
           </button>
-          <button type="button" onClick={() => { setMapError(""); setViewMode("map"); }} aria-pressed={viewMode === "map"} className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm ${viewMode === "map" ? "border-accent bg-accent text-white" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}>
+          <button type="button" onClick={() => { setViewMode("map"); }} aria-pressed={viewMode === "map"} className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm ${viewMode === "map" ? "border-accent bg-accent text-white" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}>
             <Map size={16} className="shrink-0" /> Map View
           </button>
         </div>
@@ -321,8 +270,7 @@ export default function ContactsList({ userId, initialPage, publishers }: Props)
 
         {error && viewMode === "list" && <p role="alert">{error}</p>}
         {loading && viewMode === "list" && <p role="status" className="text-sm text-slate-500">Loading People…</p>}
-        {viewMode === "map" ? mapError ? <p role="alert">{mapError}</p> : !mapData ? <p role="status">Loading map…</p> :
-          <PeopleMap people={filteredContacts} territories={territories} focusPeople={Boolean(search.trim())} /> : <>
+        {viewMode === "map" ? <PeopleMap userId={userId} filters={{ search: search.trim(), assignment: assignmentFilter, study: studyFilter, followup: followUpFilter }} /> : <>
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
