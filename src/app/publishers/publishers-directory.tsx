@@ -60,7 +60,6 @@ export default function PublishersDirectory({ publishers, groups, canManageGroup
   const pagination = usePagination(filteredPublishers, 20, JSON.stringify([search, groupFilter]));
 
   const visiblePublishers = publishers.filter((p) => p.role !== "circuit_overseer");
-  const groupedPublishers = visiblePublishers.filter((publisher) => publisher.group_name).length;
   const totalAssignedPeople = visiblePublishers.reduce((sum, publisher) => sum + publisher.assigned_people, 0);
   const recentVisits = visiblePublishers.reduce((sum, publisher) => sum + publisher.visits_last_30_days, 0);
 
@@ -113,20 +112,16 @@ export default function PublishersDirectory({ publishers, groups, canManageGroup
 
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">{notice}</p>}
 
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-sm text-slate-500 dark:text-slate-400">Publishers</p>
           <p className="mt-1 text-2xl font-bold">{visiblePublishers.length.toLocaleString()}</p>
         </article>
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-sm text-slate-500 dark:text-slate-400">In a group</p>
-          <p className="mt-1 text-2xl font-bold">{groupedPublishers.toLocaleString()}</p>
-        </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-sm text-slate-500 dark:text-slate-400">People assigned</p>
           <p className="mt-1 text-2xl font-bold">{totalAssignedPeople.toLocaleString()}</p>
         </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <article className="col-span-2 md:col-span-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-sm text-slate-500 dark:text-slate-400">Visits in the last 30 days</p>
           <p className="mt-1 text-2xl font-bold">{recentVisits.toLocaleString()}</p>
         </article>
