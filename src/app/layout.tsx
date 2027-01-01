@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   description: "JW Field Ministry for congregation field ministry coordination",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "JW Field Ministry", statusBarStyle: "default" },
-  icons: { icon: "/api/congregation-icon", apple: "/mobile/icon-180.png" },
+  icons: { icon: "/api/congregation-icon", apple: "/api/congregation-icon?size=180" },
 };
 
 export default async function RootLayout({
